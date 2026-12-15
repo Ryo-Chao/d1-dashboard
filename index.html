@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="D1看板">
-<title>三日月量化 · D1看板</title>
+<meta name="apple-mobile-web-app-title" content="三日月量化">
+<title>三日月量化 · 看板</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#f5f5f3;--card:#fff;--line:#e6e6e2;--text:#1b1b1b;--sub:#6b6b6b;--up:#0a8f3c;--down:#d33a3a;--warn:#c98a00;--accent:#2f6fde;--chip:#f0f0ec}
@@ -31,6 +31,7 @@ th:first-child,td:first-child{text-align:left}
 th{color:var(--sub);font-weight:500}
 .chip{display:inline-block;background:var(--chip);border-radius:6px;padding:1px 7px;font-size:12px;margin:0 4px 4px 0}
 .pick{background:var(--accent);color:#fff}
+.rule{background:var(--text);color:var(--bg);font-weight:600}
 details{border-top:1px solid var(--line);padding:8px 0}
 details:first-of-type{border-top:0}
 summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px}
@@ -58,12 +59,17 @@ const num = (x, d = 2) => x == null || isNaN(x) ? '—' : Number(x).toLocaleStri
 const jst = iso => iso ? new Date(iso).toLocaleString('zh-CN', {timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '—';
 const ago = iso => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? '刚刚' : m < 60 ? m + ' 分钟前' : m < 1440 ? Math.round(m / 60) + ' 小时前' : Math.round(m / 1440) + ' 天前'; };
 
+const RULE_TXT = {D1: 'D1 超跌回补', U1: 'U1 隔夜补涨', E1: 'E1 财报跳空'};
+const ruleChip = r => `<span class="chip rule">${esc(r || 'D1')}</span>`;
+const dateOf = x => x.date || (x._id.includes(':') ? x._id.split(':')[1] : x._id);
+const ruleOf = x => x.rule || (x._id.includes(':') ? x._id.split(':')[0] : 'D1');
+
 function loadCfg() { try { return JSON.parse(localStorage.getItem(CFG_KEY)) || null; } catch { return null; } }
 function saveCfg(c) { try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch {} }
 
 function setupView(msg) {
   const c = loadCfg() || {};
-  app.innerHTML = `<h1>D1 看板 · 首次设置</h1><div class="card">
+  app.innerHTML = `<h1>三日月量化 · 首次设置</h1><div class="card">
     <p class="sub">这两项在 Supabase 项目的 Settings → API Keys 里能找到。只填 <b>Publishable key</b>（sb_publishable_ 开头），不要填 secret key。只保存在这台设备的浏览器里。</p>
     <input id="u" placeholder="Project URL，例如 https://xxxx.supabase.co" value="${esc(c.url || '')}" autocapitalize="off" autocorrect="off">
     <input id="k" placeholder="Publishable key（sb_publishable_…）" value="${esc(c.key || '')}" autocapitalize="off" autocorrect="off">
@@ -77,7 +83,7 @@ function setupView(msg) {
 }
 
 function loginView(msg) {
-  app.innerHTML = `<h1>D1 看板 · 登录</h1><div class="card">
+  app.innerHTML = `<h1>三日月量化 · 登录</h1><div class="card">
     <input id="e" type="email" placeholder="邮箱" autocomplete="username">
     <input id="p" type="password" placeholder="密码" autocomplete="current-password">
     <button id="go">登录</button>${msg ? `<p class="err">${esc(msg)}</p>` : ''}
@@ -123,7 +129,7 @@ function statusCard(s, trades) {
   const done = trades.filter(t => t.ret != null);
   return `<div class="card"><h2>程序状态</h2>
     <div><span class="dot" style="background:${color}"></span><b>${esc(text)}</b></div>
-    <div class="sub">最后更新 ${jst(s._at)}（${ago(s._at)}）· 每笔 $${num(s.settings?.position_usd, 0)} · 新闻过滤${s.settings?.news_filter ? '开' : '关'}${s.settings?.claude ? '' : '（没有 Claude key）'}${s.settings?.dry_run ? ' · <b class="warn">演练模式</b>' : ''}</div>
+    <div class="sub">最后更新 ${jst(s._at)}（${ago(s._at)}）· 规则 ${esc((s.settings?.rules || ['D1']).join('/'))} · 每笔 $${num(s.settings?.position_usd, 0)} · 最多 ${s.settings?.max_open ?? '—'} 笔 · 新闻过滤${s.settings?.news_filter ? '开' : '关'}${s.settings?.claude ? '' : '（没有 Claude key）'}${s.settings?.dry_run ? ' · <b class="warn">演练模式</b>' : ''}</div>
     <div class="grid">
       <div><span class="sub">账户净值</span><b>${num(a.NetLiquidation, 0)}</b><span class="sub">${esc(cur)}</span></div>
       <div><span class="sub">现金</span><b>${num(a.TotalCashValue, 0)}</b><span class="sub">${esc(cur)}</span></div>
@@ -136,60 +142,78 @@ function holdingsCard(s, trades) {
   const pos = {}; (s?.positions || []).forEach(p => pos[p.t] = p);
   const rows = open.map(t => {
     const p = pos[t.t], now = p?.price, r = t.entry && now ? now / t.entry - 1 : null;
-    return `<tr><td><b>${esc(t.t)}</b><div class="sub">${esc(t.status)}</div></td>
+    return `<tr><td>${ruleChip(ruleOf(t))}<b>${esc(t.t)}</b><div class="sub">${esc(t.status)}</div></td>
       <td>${t.entry ? num(t.entry) : '限价 ' + num(t.buy_limit)}<div class="sub">${t.qty} 股</div></td>
       <td>${num(now)}<div class="${cls(r)}">${pct(r)}</div></td>
-      <td>${num(t.tp_price)}<div class="sub">${esc(t.sell_day || '')} 收盘卖</div></td></tr>`;
+      <td>${num(t.tp_price)}${t.sl_price ? '<div class="sub">止损 ' + num(t.sl_price) + '</div>' : ''}<div class="sub">${esc(t.sell_day || '')} 收盘卖</div></td></tr>`;
   }).join('');
   const other = (s?.positions || []).filter(p => !open.some(t => t.t === p.t) && p.qty);
-  const orders = (s?.orders || []).map(o => `<span class="chip">${esc(o.t)} ${o.action === 'BUY' ? '买' : '卖'} ${o.qty} ${esc(o.type)}${o.lmt ? ' @' + num(o.lmt) : ''} · ${esc(o.status)}</span>`).join('');
+  const orders = (s?.orders || []).map(o => `<span class="chip">${esc(o.t)} ${o.action === 'BUY' ? '买' : '卖'} ${o.qty} ${esc(o.type)}${o.type === 'STP' && o.aux ? ' @' + num(o.aux) : o.lmt ? ' @' + num(o.lmt) : ''} · ${esc(o.status)}</span>`).join('');
   return `<div class="card"><h2>当前持仓</h2>${open.length ? `<table><tr><th>股票</th><th>买入</th><th>现价</th><th>止盈 / 卖出日</th></tr>${rows}</table>` : '<p class="empty">没有持仓</p>'}
     ${other.length ? `<p class="sub">账户里还有不是程序买的持仓：${other.map(p => esc(p.t) + ' ' + p.qty + '股').join('，')}</p>` : ''}
     ${orders ? `<div style="margin-top:8px"><span class="sub">挂单：</span>${orders}</div>` : ''}</div>`;
 }
 
 function statsCard(trades) {
-  const done = trades.filter(t => t.ret != null).sort((a, b) => a._id < b._id ? 1 : -1);
+  const done = trades.filter(t => t.ret != null).sort((a, b) => dateOf(a) < dateOf(b) ? 1 : -1);
   if (!done.length) return `<div class="card"><h2>交易记录</h2><p class="empty">还没有完成的交易</p></div>`;
   const wins = done.filter(t => t.ret > 0).length, avg = done.reduce((s, t) => s + t.ret, 0) / done.length;
   const pnl = done.reduce((s, t) => s + (t.exit - t.entry) * t.qty - t.entry * t.qty * 0.001, 0);
-  const rows = done.map(t => `<tr><td>${esc(t._id.slice(5))} <b>${esc(t.t)}</b></td><td>${num(t.entry)}</td><td>${num(t.exit)}<div class="sub">${esc(t.exit_how)}</div></td><td class="${cls(t.ret)}">${pct(t.ret)}</td></tr>`).join('');
+  const byRule = {};
+  done.forEach(t => (byRule[ruleOf(t)] = byRule[ruleOf(t)] || []).push(t.ret));
+  const ruleLines = Object.entries(byRule).map(([r, rs]) => `<div class="row sub"><span>${ruleChip(r)}${esc(RULE_TXT[r] || r)}</span><span>${rs.length} 笔 · 胜率 ${Math.round(rs.filter(x => x > 0).length / rs.length * 100)}% · 平均 <span class="${cls(rs.reduce((a, b) => a + b, 0) / rs.length)}">${pct(rs.reduce((a, b) => a + b, 0) / rs.length)}</span></span></div>`).join('');
+  const rows = done.map(t => `<tr><td>${esc(dateOf(t).slice(5))} ${ruleChip(ruleOf(t))}<b>${esc(t.t)}</b></td><td>${num(t.entry)}</td><td>${num(t.exit)}<div class="sub">${esc(t.exit_how)}</div></td><td class="${cls(t.ret)}">${pct(t.ret)}</td></tr>`).join('');
   return `<div class="card"><h2>交易记录</h2>
     <div class="grid"><div><span class="sub">已完成</span><b>${done.length} 笔</b></div>
     <div><span class="sub">胜率</span><b>${Math.round(wins / done.length * 100)}%</b></div>
     <div><span class="sub">平均 / 合计</span><b class="${cls(avg)}">${pct(avg)}</b><span class="sub ${cls(pnl)}">$${num(pnl, 0)}</span></div></div>
+    <div style="margin-top:10px">${ruleLines}</div>
     <table style="margin-top:10px"><tr><th>信号日</th><th>买入</th><th>卖出</th><th>收益</th></tr>${rows}</table>
     <p class="sub">收益已扣 0.1% 成本。纸面验证，不是投资建议。</p></div>`;
 }
 
+const COLS = {
+  D1: [['15:00价', c => num(c.price)], ['当天', c => pct(c.d_ret), 'd_ret'], ['ATR', c => pct(c.atr, 0)], ['近5日', c => pct(c.ret5), 'ret5']],
+  U1: [['16:00价', c => num(c.price)], ['隔夜', c => pct(c.gap), 'gap'], ['ATR', c => pct(c.atr, 0)], ['前一天', c => pct(c.d_ret), 'd_ret']],
+  E1: [['16:00价', c => num(c.price)], ['跳空', c => pct(c.gap), 'gap'], ['盘后', c => pct(c.ah_ret), 'ah_ret'], ['比平均', c => pct(c.rel_gap), 'rel_gap']],
+};
 function signalBody(g) {
-  const cands = (g.candidates || []).slice(0, 8).map(c => `<tr><td>${c.t === g.pick?.t ? '<span class="chip pick">' + esc(c.t) + '</span>' : esc(c.t)}${(g.excluded || []).includes(c.t) ? ' <span class="chip">排除</span>' : ''}</td><td>${num(c.price)}</td><td class="${cls(c.d_ret)}">${pct(c.d_ret)}</td><td>${pct(c.atr, 0)}</td><td class="${cls(c.ret5)}">${pct(c.ret5)}</td></tr>`).join('');
+  const cols = COLS[ruleOf(g)] || COLS.D1;
+  const cands = (g.candidates || []).slice(0, 8).map(c => `<tr><td>${c.t === g.pick?.t ? '<span class="chip pick">' + esc(c.t) + '</span>' : esc(c.t)}${(g.excluded || []).includes(c.t) ? ' <span class="chip">排除</span>' : ''}</td>${cols.map(([, f, k]) => `<td class="${k ? cls(c[k]) : ''}">${f(c)}</td>`).join('')}</tr>`).join('');
   const checks = (g.checks || []).map(c => `<div class="check"><b>${esc(c.t)}</b>
     ${c.error ? '<span class="warn">检查失败：' + esc(c.error) + '</span>' : c.skipped ? esc(c.skipped) :
-      `${c.earnings_tonight ? '<span class="chip">当晚财报</span>' : ''}${c.severe_negative ? '<span class="chip">严重利空</span>' : ''}${!c.earnings_tonight && !c.severe_negative ? '<span class="chip">没问题</span>' : ''}<div class="sub">${esc(c.reason || '')}</div>`}</div>`).join('');
+      `${(c.earnings ?? c.earnings_tonight) ? '<span class="chip">财报时间不合适</span>' : ''}${c.severe_negative ? '<span class="chip">严重利空</span>' : ''}${!(c.earnings ?? c.earnings_tonight) && !c.severe_negative ? '<span class="chip">没问题</span>' : ''}<div class="sub">${esc(c.reason || '')}</div>`}</div>`).join('');
   return `<div class="sub">${esc(g.note || '')}${g.data_missing?.length ? '｜缺数据：' + esc(g.data_missing.join(',')) : ''}</div>
-    ${cands ? `<table style="margin-top:6px"><tr><th>${g.triggered ? '候选（按当天跌幅）' : '跌得最多的几只'}</th><th>15:00价</th><th>当天</th><th>ATR</th><th>近5日</th></tr>${cands}</table>` : ''}
+    ${cands ? `<table style="margin-top:6px"><tr><th>${g.triggered ? '候选' : '最接近的几只'}</th>${cols.map(([h]) => '<th>' + h + '</th>').join('')}</tr>${cands}</table>` : ''}
     ${checks ? '<div style="margin-top:6px">' + checks + '</div>' : ''}`;
 }
 
 function signalsCard(signals) {
-  if (!signals.length) return `<div class="card"><h2>每日选股</h2><p class="empty">还没有选股记录（每个美股交易日日本时间清晨 5 点左右更新）</p></div>`;
-  const items = signals.slice(0, 40).map((g, i) => `<details ${i === 0 ? 'open' : ''}><summary>
-      <span><b>${esc(g._id)}</b> <span class="sub">美东</span> ${g.pick ? '<span class="chip pick">' + esc(g.pick.t) + '</span>' : ''}<span class="chip">${esc(g.status || '')}</span></span>
-      <span class="${g.sec_ret5 <= -0.03 ? 'down' : 'sub'}">板块 ${pct(g.sec_ret5)}</span></summary>${signalBody(g)}</details>`).join('');
-  return `<div class="card"><h2>每日选股 <span class="sub">（板块近5日 ≤ -3% 才交易）</span></h2>${items}</div>`;
+  if (!signals.length) return `<div class="card"><h2>每日选股</h2><p class="empty">还没有选股记录（U1/E1 每个交易日日本时间 16:00，D1 清晨 5 点左右更新）</p></div>`;
+  const order = {E1: 0, U1: 1, D1: 2};
+  signals.sort((a, b) => (screenTime(b) - screenTime(a)) || (order[ruleOf(a)] - order[ruleOf(b)]));
+  const head = g => { const r = ruleOf(g);
+    if (r === 'U1') return ['隔夜平均', g.sec_gap, g.sec_gap >= 0.03 ? 'up' : 'sub'];
+    if (r === 'E1') return ['盘后事件', null, g.pick ? 'up' : 'sub'];
+    return ['板块近5日', g.sec_ret5, g.sec_ret5 <= -0.03 ? 'down' : 'sub']; };
+  const items = signals.slice(0, 60).map((g, i) => { const [lab, v, c] = head(g); return `<details ${i < 3 && g.pick ? 'open' : ''}><summary>
+      <span>${ruleChip(ruleOf(g))}<b>${esc(dateOf(g).slice(5))}</b> ${g.pick ? '<span class="chip pick">' + esc(g.pick.t) + '</span>' : ''}<span class="chip">${esc(g.status || '')}</span></span>
+      <span class="${c}">${lab}${v != null ? ' ' + pct(v) : (g.pick ? ' 有' : ' 无')}</span></summary>${signalBody(g)}</details>`; }).join('');
+  return `<div class="card"><h2>每日选股 <span class="sub">（D1 是美东日期，U1/E1 是日本日期）</span></h2>${items}</div>`;
 }
+
+const screenTime = g => new Date(g.screened_at || (dateOf(g) + 'T12:00:00Z')).getTime();
 
 async function render() {
   clearTimeout(timer);
   try {
     const d = await fetchDocs();
-    app.innerHTML = `<h1>三日月量化 · D1 <button class="link" id="out">退出</button></h1>
+    app.innerHTML = `<h1>三日月量化 <button class="link" id="out">退出</button></h1>
       ${statusCard(d.status, d.trades)}${holdingsCard(d.status, d.trades)}${signalsCard(d.signals)}${statsCard(d.trades)}
       <p class="sub" style="text-align:center">页面每分钟自动刷新 · ${new Date().toLocaleTimeString('zh-CN', {timeZone: 'Asia/Tokyo'})}</p>`;
     $('#out').onclick = async () => { await sb.auth.signOut(); loginView(); };
   } catch (e) {
-    app.innerHTML = `<h1>三日月量化 · D1</h1><div class="card"><p class="err">读取数据失败：${esc(e.message || e)}</p>
+    app.innerHTML = `<h1>三日月量化</h1><div class="card"><p class="err">读取数据失败：${esc(e.message || e)}</p>
       <p class="sub">如果提示权限问题：确认 supabase.sql 里的邮箱和你登录用的邮箱一致。</p>
       <button id="retry">重试</button><p><button class="link" id="out">退出登录</button> · <button class="link" id="reset">重新填写 Supabase 设置</button></p></div>`;
     $('#retry').onclick = render;
