@@ -59,7 +59,8 @@ const num = (x, d = 2) => x == null || isNaN(x) ? '—' : Number(x).toLocaleStri
 const jst = iso => iso ? new Date(iso).toLocaleString('zh-CN', {timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '—';
 const ago = iso => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? '刚刚' : m < 60 ? m + ' 分钟前' : m < 1440 ? Math.round(m / 60) + ' 小时前' : Math.round(m / 1440) + ' 天前'; };
 
-const RULE_TXT = {D1: 'D1 超跌回补', U1: 'U1 隔夜补涨', E1: 'E1 财报跳空'};
+const RULE_TXT = {D1: 'D1 超跌回补', U1: 'U1 隔夜补涨', E1: 'E1 财报跳空', T1: 'T1 小盘·放量超卖', T2: 'T2 小盘·收窄吸筹', T3: 'T3 网安·弱收盘反弹', C1: 'C1 网安·动荡期抄底'};
+const XY = ['T1', 'T2', 'T3', 'C1'];
 const ruleChip = r => `<span class="chip rule">${esc(r || 'D1')}</span>`;
 const dateOf = x => x.date || (x._id.includes(':') ? x._id.split(':')[1] : x._id);
 const ruleOf = x => x.rule || (x._id.includes(':') ? x._id.split(':')[0] : 'D1');
@@ -110,10 +111,12 @@ async function start() {
 async function fetchDocs() {
   const {data, error} = await sb.from('d1_docs').select('kind,id,data,updated_at').order('id', {ascending: false}).limit(2000);
   if (error) throw error;
-  const out = {status: null, live: null, signals: [], trades: []};
+  const out = {status: null, live: null, breadth: null, signals: [], trades: [], xy: []};
   for (const r of data) {
     if (r.kind === 'status') out.status = Object.assign({}, r.data, {_at: r.updated_at});
     else if (r.kind === 'live') out.live = Object.assign({}, r.data, {_at: r.updated_at});
+    else if (r.kind === 'breadth') out.breadth = Object.assign({}, r.data, {_at: r.updated_at});
+    else if (r.kind === 'xy_day') out.xy.push(Object.assign({}, r.data, {_id: r.id}));
     else if (r.kind === 'signal') out.signals.push(Object.assign({}, r.data, {_id: r.id}));
     else if (r.kind === 'trade') out.trades.push(Object.assign({}, r.data, {_id: r.id}));
   }
@@ -136,6 +139,50 @@ function statusCard(s, trades) {
       <div><span class="sub">现金</span><b>${num(a.TotalCashValue, 0)}</b><span class="sub">${esc(cur)}</span></div>
       <div><span class="sub">未实现盈亏</span><b class="${cls(a.UnrealizedPnL)}">${num(a.UnrealizedPnL, 0)}</b><span class="sub">${esc(cur)}</span></div>
     </div></div>`;
+}
+
+function spark(hist, keys, opts = {}) {
+  const W = 320, H = 70, P = 4, n = hist.length;
+  if (n < 2) return '';
+  const vals = hist.flatMap(h => keys.map(([k]) => h[k])).filter(v => v != null);
+  if (opts.ref != null) vals.push(opts.ref);
+  let lo = opts.min ?? Math.min(...vals), hi = opts.max ?? Math.max(...vals);
+  if (hi - lo < 1e-9) { hi += 1e-3; lo -= 1e-3; }
+  const x = i => P + i * (W - 2 * P) / (n - 1), y = v => H - P - (v - lo) * (H - 2 * P) / (hi - lo);
+  const line = (k, color, w) => { let d = '', on = false;
+    hist.forEach((h, i) => { const v = h[k]; if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); on = true; });
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`; };
+  const ref = opts.ref != null ? `<line x1="${P}" x2="${W - P}" y1="${y(opts.ref)}" y2="${y(opts.ref)}" stroke="var(--sub)" stroke-dasharray="3 3" stroke-width="1" opacity=".6"/>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" style="display:block">${ref}${keys.map(([k, c, w]) => line(k, c, w || 2)).join('')}</svg>`;
+}
+
+function breadthCard(B) {
+  if (!B) return `<div class="card"><h2>市场宽度</h2><p class="empty">还没有数据。程序每个交易日收盘后（日本时间早上 6 点多）算一次。</p></div>`;
+  const t = B.today || {}, ratio = B.total ? B.score / B.total : 0;
+  const color = ratio >= 0.75 ? 'var(--up)' : ratio >= 0.4 ? 'var(--warn)' : 'var(--down)';
+  const p0 = x => x == null ? '—' : Math.round(x * 100) + '%';
+  const val = c => c.value == null ? '—' : c.key === 'pct50' || c.key === 'pct20' ? p0(c.value) :
+    c.key === 'ad' ? (c.value > 0 ? '+' : '') + c.value : c.key === 'rsp' ? pct(c.value) :
+    c.key === 'soxx' || c.key === 'iwm' ? '20日 ' + pct(c.value) : c.key === 'vix' ? num(c.value, 1) : esc(c.value);
+  const checks = (B.checks || []).map(c => `<tr><td style="white-space:normal"><span class="${c.ok == null ? 'sub' : c.ok ? 'up' : 'down'}">${c.ok == null ? '—' : c.ok ? '✓' : '✗'}</span> ${esc(c.name)}<div class="sub">标准：${esc(c.rule)}</div></td><td>${val(c)}</td></tr>`).join('');
+  const etf = Object.entries(B.etf || {}).filter(([, e]) => e).map(([k, e]) => `<span class="chip">${esc(k)} <span class="${cls(e.ret20)}">${pct(e.ret20)}</span>${e.above50 == null ? '' : e.above50 ? ' · 50日线上' : ' · 50日线下'}</span>`).join('');
+  const H = B.hist || [];
+  const first = H[0]?.rsp_spy, rel = H.map(h => ({d: h.d, r: h.rsp_spy && first ? h.rsp_spy / first - 1 : null}));
+  return `<div class="card"><h2>市场宽度 <span class="sub">（${esc(B.as_of || '')} 收盘）</span></h2>
+    <div><span class="dot" style="background:${color}"></span><b>${esc(B.verdict || '')}</b> <span class="sub">满足 ${B.score}/${B.total} 项</span></div>
+    <div class="grid">
+      <div><span class="sub">站上50日线</span><b>${p0(t.pct50)}</b><span class="sub">${t.n50 || 0} 只里</span></div>
+      <div><span class="sub">站上20日线</span><b>${p0(t.pct20)}</b><span class="sub">${t.n20 || 0} 只里</span></div>
+      <div><span class="sub">今天涨 / 跌</span><b><span class="up">${t.adv ?? '—'}</span> / <span class="down">${t.dec ?? '—'}</span></b><span class="sub">新高 ${t.highs ?? 0} · 新低 ${t.lows ?? 0}</span></div>
+    </div>
+    ${H.length > 1 ? `<div style="margin-top:12px"><div class="row sub"><span><span style="color:var(--accent)">━</span> 站上50日线 <span style="opacity:.6">━</span> 站上20日线</span><span>虚线 60%</span></div>
+      ${spark(H, [['pct20', 'var(--sub)', 1.5], ['pct50', 'var(--accent)', 2.2]], {min: 0, max: 1, ref: 0.6})}
+      <div class="row sub" style="margin-top:8px"><span>等权重相对大盘（RSP÷SPY，近60天）</span><span class="${cls(rel.at(-1)?.r)}">${pct(rel.at(-1)?.r)}</span></div>
+      ${spark(rel, [['r', 'var(--accent)', 2]], {ref: 0})}
+      <div class="row sub"><span>${esc((H[0]?.d || '').slice(5))}</span><span>${esc((H.at(-1)?.d || '').slice(5))}</span></div></div>` : ''}
+    <table style="margin-top:10px">${checks}</table>
+    ${etf ? `<div style="margin-top:8px"><span class="sub">近20日：</span>${etf}</div>` : ''}
+    <p class="sub">自选股是程序在看的 ${B.n_tickers || '—'} 只 AI 股。这些是确认信号，会比最低点晚几天到几周，用来少踩假反弹，抓不到最低点。${B.vix == null ? '没有 VIX 行情权限，这一项跳过。' : ''}${B.missing?.length ? '缺数据：' + esc(B.missing.join(',')) : ''}</p></div>`;
 }
 
 function holdingsCard(s, trades) {
@@ -175,22 +222,22 @@ function liveCard(L) {
     <p class="sub">持仓截至 ${esc(L.as_of || '—')} 收盘，加上之后的成交（约晚 10–15 分钟）。现价每 5 分钟更新${lastPx ? '，最后 ' + jst(lastPx) : ''}；程序忙的时段暂停更新。${L.error ? '<br><span class="warn">' + esc(L.error) + '</span>' : ''}</p></div>`;
 }
 
-function statsCard(trades) {
+function statsCard(trades, title = '交易记录', costTxt = '收益已扣 0.1% 成本。') {
   const done = trades.filter(t => t.ret != null).sort((a, b) => dateOf(a) < dateOf(b) ? 1 : -1);
-  if (!done.length) return `<div class="card"><h2>交易记录</h2><p class="empty">还没有完成的交易</p></div>`;
+  if (!done.length) return `<div class="card"><h2>${title}</h2><p class="empty">还没有完成的交易</p></div>`;
   const wins = done.filter(t => t.ret > 0).length, avg = done.reduce((s, t) => s + t.ret, 0) / done.length;
-  const pnl = done.reduce((s, t) => s + (t.exit - t.entry) * t.qty - t.entry * t.qty * 0.001, 0);
+  const pnl = done.reduce((s, t) => s + (t.exit - t.entry) * t.qty - t.entry * t.qty * (t.cost ?? 0.001), 0);
   const byRule = {};
   done.forEach(t => (byRule[ruleOf(t)] = byRule[ruleOf(t)] || []).push(t.ret));
   const ruleLines = Object.entries(byRule).map(([r, rs]) => `<div class="row sub"><span>${ruleChip(r)}${esc(RULE_TXT[r] || r)}</span><span>${rs.length} 笔 · 胜率 ${Math.round(rs.filter(x => x > 0).length / rs.length * 100)}% · 平均 <span class="${cls(rs.reduce((a, b) => a + b, 0) / rs.length)}">${pct(rs.reduce((a, b) => a + b, 0) / rs.length)}</span></span></div>`).join('');
   const rows = done.map(t => `<tr><td>${esc(dateOf(t).slice(5))} ${ruleChip(ruleOf(t))}<b>${esc(t.t)}</b></td><td>${num(t.entry)}</td><td>${num(t.exit)}<div class="sub">${esc(t.exit_how)}</div></td><td class="${cls(t.ret)}">${pct(t.ret)}</td></tr>`).join('');
-  return `<div class="card"><h2>交易记录</h2>
+  return `<div class="card"><h2>${title}</h2>
     <div class="grid"><div><span class="sub">已完成</span><b>${done.length} 笔</b></div>
     <div><span class="sub">胜率</span><b>${Math.round(wins / done.length * 100)}%</b></div>
     <div><span class="sub">平均 / 合计</span><b class="${cls(avg)}">${pct(avg)}</b><span class="sub ${cls(pnl)}">$${num(pnl, 0)}</span></div></div>
     <div style="margin-top:10px">${ruleLines}</div>
     <table style="margin-top:10px"><tr><th>信号日</th><th>买入</th><th>卖出</th><th>收益</th></tr>${rows}</table>
-    <p class="sub">收益已扣 0.1% 成本。纸面验证，不是投资建议。</p></div>`;
+    <p class="sub">${costTxt}纸面验证，不是投资建议。</p></div>`;
 }
 
 const COLS = {
@@ -223,6 +270,25 @@ function signalsCard(signals) {
   return `<div class="card"><h2>每日选股 <span class="sub">（D1 是美东日期，U1/E1 是日本日期）</span></h2>${items}</div>`;
 }
 
+function xyCard(days, s) {
+  const X = s?.settings?.xinyue;
+  const mode = !X ? '' : !X.enabled ? `<span class="chip warn">没启用：${esc(X.why_off || '')}</span>` :
+    X.mode === 'live' ? '<span class="chip pick">模拟盘下单</span>' : '<span class="chip">空跑：只算不下单</span>';
+  const src = X ? `<span class="chip">${esc(X.exchange)} 数据</span><span class="chip">每笔 $${num(X.usd?.T1, 0)}</span>` : '';
+  if (!days.length) return `<div class="card"><h2>新月量化 <span class="sub">T1/T2/T3/C1</span></h2><div>${mode}${src}</div><p class="empty">还没有筛选记录（每个全天交易日美东 15:44，日本时间清晨 5:44 左右）</p></div>`;
+  days.sort((a, b) => a._id < b._id ? 1 : -1);
+  const items = days.slice(0, 20).map((g, i) => {
+    const R = g.rules || {};
+    const chips = XY.map(r => { const p = R[r]?.pick; return p ? `${ruleChip(r)}<span class="chip pick">${esc(p.t)}</span>` : ''; }).join('');
+    const rows = XY.map(r => { const x = R[r] || {}, p = x.pick;
+      return `<div class="check">${ruleChip(r)}<b>${p ? esc(p.t) + ' ' + num(p.price) : '无'}</b>${p?.sigma ? ' <span class="sub">σ ' + pct(p.sigma, 2).replace('+', '') + (p.tp_price ? ' · 止盈约 ' + num(p.tp_price) : '') + ' · ' + esc(p.sell_day || '') + ' 收盘卖</span>' : ''}${r === 'T3' && g.merged && p ? ' <span class="chip">与 C1 合并</span>' : ''}<div class="sub">${esc(x.note || '')}</div></div>`; }).join('');
+    const meta = [`数据 ${esc(g.exchange || '')}`, g.now ? '取数 ' + String(g.now).padStart(4, '0').replace(/(\d\d)(\d\d)/, '$1:$2') : '', g.refresh_secs != null ? '刷新 ' + g.refresh_secs + ' 秒' : '',
+      g.have_today != null ? '当天数据 ' + g.have_today + '/33 只' : '', g.github ? 'GitHub ' + esc(g.github) : ''].filter(Boolean).join(' · ');
+    return `<details ${i === 0 ? 'open' : ''}><summary><span><b>${esc(g._id.slice(5))}</b> ${chips || '<span class="chip">无信号</span>'}</span><span class="sub">${g.mode === 'live' ? '下单' : '空跑'}</span></summary>
+      ${g.error ? '<p class="err">' + esc(g.error) + '</p>' : ''}${rows}<div class="sub">${meta}${g.missing?.length ? '｜缺：' + esc(g.missing.join(',')) : ''}</div></details>`; }).join('');
+  return `<div class="card"><h2>新月量化 <span class="sub">T1/T2/T3/C1 · 美东日期</span></h2><div style="margin-bottom:6px">${mode}${src}</div>${items}</div>`;
+}
+
 const screenTime = g => new Date(g.screened_at || (dateOf(g) + 'T12:00:00Z')).getTime();
 
 async function render() {
@@ -230,7 +296,7 @@ async function render() {
   try {
     const d = await fetchDocs();
     app.innerHTML = `<h1>三日月量化 <button class="link" id="out">退出</button></h1>
-      ${statusCard(d.status, d.trades)}${liveCard(d.live)}${holdingsCard(d.status, d.trades)}${signalsCard(d.signals)}${statsCard(d.trades)}
+      ${statusCard(d.status, d.trades)}${liveCard(d.live)}${breadthCard(d.breadth)}${holdingsCard(d.status, d.trades)}${signalsCard(d.signals)}${xyCard(d.xy, d.status)}${statsCard(d.trades.filter(t => !XY.includes(ruleOf(t))), '交易记录 · 三日月 D1/U1/E1')}${statsCard(d.trades.filter(t => XY.includes(ruleOf(t))), '交易记录 · 新月 T1/T2/T3/C1', '收益已扣成本（T1/T2 0.3%，T3/C1 0.1%，和记录页面一致）。')}
       <p class="sub" style="text-align:center">页面每分钟自动刷新 · ${new Date().toLocaleTimeString('zh-CN', {timeZone: 'Asia/Tokyo'})}</p>`;
     $('#out').onclick = async () => { await sb.auth.signOut(); loginView(); };
   } catch (e) {
