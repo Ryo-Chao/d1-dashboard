@@ -61,6 +61,7 @@ const ago = iso => { if (!iso) return ''; const m = Math.round((Date.now() - new
 
 const RULE_TXT = {D1: 'D1 超跌回补', U1: 'U1 隔夜补涨', E1: 'E1 财报跳空', T1: 'T1 小盘·放量超卖', T2: 'T2 小盘·收窄吸筹', T3: 'T3 网安·弱收盘反弹', C1: 'C1 网安·动荡期抄底', K1: 'K1 潮汐·高空头放量'};
 const XY = ['T1', 'T2', 'T3', 'C1'];
+let GUARD = {};
 const ruleChip = r => `<span class="chip rule">${esc(r || 'D1')}</span>`;
 const dateOf = x => x.date || (x._id.includes(':') ? x._id.split(':')[1] : x._id);
 const ruleOf = x => x.rule || (x._id.includes(':') ? x._id.split(':')[0] : 'D1');
@@ -230,7 +231,7 @@ function statsCard(trades, title = '交易记录', costTxt = '收益已扣 0.1% 
   const pnl = done.reduce((s, t) => s + (t.exit - t.entry) * t.qty - t.entry * t.qty * (t.cost ?? 0.001), 0);
   const byRule = {};
   done.forEach(t => (byRule[ruleOf(t)] = byRule[ruleOf(t)] || []).push(t.ret));
-  const ruleLines = Object.entries(byRule).map(([r, rs]) => `<div class="row sub"><span>${ruleChip(r)}${esc(RULE_TXT[r] || r)}</span><span>${rs.length} 笔 · 胜率 ${Math.round(rs.filter(x => x > 0).length / rs.length * 100)}% · 平均 <span class="${cls(rs.reduce((a, b) => a + b, 0) / rs.length)}">${pct(rs.reduce((a, b) => a + b, 0) / rs.length)}</span></span></div>`).join('');
+  const ruleLines = Object.entries(byRule).map(([r, rs]) => `<div class="row sub"><span>${ruleChip(r)}${esc(RULE_TXT[r] || r)}${GUARD[r]?.paused ? ' <span class="chip warn">已暂停</span>' : ''}</span><span>${rs.length} 笔 · 胜率 ${Math.round(rs.filter(x => x > 0).length / rs.length * 100)}% · 平均 <span class="${cls(rs.reduce((a, b) => a + b, 0) / rs.length)}">${pct(rs.reduce((a, b) => a + b, 0) / rs.length)}</span></span></div>`).join('');
   const rows = done.map(t => `<tr><td>${esc(dateOf(t).slice(5))} ${ruleChip(ruleOf(t))}<b>${esc(t.t)}</b></td><td>${num(t.entry)}</td><td>${num(t.exit)}<div class="sub">${esc(t.exit_how)}</div></td><td class="${cls(t.ret)}">${pct(t.ret)}</td></tr>`).join('');
   return `<div class="card"><h2>${title}</h2>
     <div class="grid"><div><span class="sub">已完成</span><b>${done.length} 笔</b></div>
@@ -314,6 +315,7 @@ async function render() {
   clearTimeout(timer);
   try {
     const d = await fetchDocs();
+    GUARD = d.status?.settings?.guard || {};
     app.innerHTML = `<h1>三日月量化 <button class="link" id="out">退出</button></h1>
       ${statusCard(d.status, d.trades)}${liveCard(d.live)}${breadthCard(d.breadth)}${holdingsCard(d.status, d.trades)}${signalsCard(d.signals)}${xyCard(d.xy, d.status)}${cxCard(d.cx, d.status)}${statsCard(d.trades.filter(t => !XY.includes(ruleOf(t)) && ruleOf(t) !== 'K1'), '交易记录 · 三日月 D1/U1/E1')}${statsCard(d.trades.filter(t => XY.includes(ruleOf(t))), '交易记录 · 新月 T1/T2/T3/C1', '收益已扣成本（T1/T2 0.3%，T3/C1 0.1%，和记录页面一致）。')}${statsCard(d.trades.filter(t => ruleOf(t) === 'K1'), '交易记录 · 潮汐 K1', '收益已扣 0.15% 成本（和记录页面一致）。')}
       <p class="sub" style="text-align:center">页面每分钟自动刷新 · ${new Date().toLocaleTimeString('zh-CN', {timeZone: 'Asia/Tokyo'})}</p>`;
