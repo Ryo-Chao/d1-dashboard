@@ -59,7 +59,7 @@ const num = (x, d = 2) => x == null || isNaN(x) ? '—' : Number(x).toLocaleStri
 const jst = iso => iso ? new Date(iso).toLocaleString('zh-CN', {timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '—';
 const ago = iso => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? '刚刚' : m < 60 ? m + ' 分钟前' : m < 1440 ? Math.round(m / 60) + ' 小时前' : Math.round(m / 1440) + ' 天前'; };
 
-const RULE_TXT = {D1: 'D1 超跌回补', U1: 'U1 隔夜补涨', E1: 'E1 财报跳空', T1: 'T1 小盘·放量超卖', T2: 'T2 小盘·收窄吸筹', T3: 'T3 网安·弱收盘反弹', C1: 'C1 网安·动荡期抄底'};
+const RULE_TXT = {D1: 'D1 超跌回补', U1: 'U1 隔夜补涨', E1: 'E1 财报跳空', T1: 'T1 小盘·放量超卖', T2: 'T2 小盘·收窄吸筹', T3: 'T3 网安·弱收盘反弹', C1: 'C1 网安·动荡期抄底', K1: 'K1 潮汐·高空头放量'};
 const XY = ['T1', 'T2', 'T3', 'C1'];
 const ruleChip = r => `<span class="chip rule">${esc(r || 'D1')}</span>`;
 const dateOf = x => x.date || (x._id.includes(':') ? x._id.split(':')[1] : x._id);
@@ -111,12 +111,13 @@ async function start() {
 async function fetchDocs() {
   const {data, error} = await sb.from('d1_docs').select('kind,id,data,updated_at').order('id', {ascending: false}).limit(2000);
   if (error) throw error;
-  const out = {status: null, live: null, breadth: null, signals: [], trades: [], xy: []};
+  const out = {status: null, live: null, breadth: null, signals: [], trades: [], xy: [], cx: []};
   for (const r of data) {
     if (r.kind === 'status') out.status = Object.assign({}, r.data, {_at: r.updated_at});
     else if (r.kind === 'live') out.live = Object.assign({}, r.data, {_at: r.updated_at});
     else if (r.kind === 'breadth') out.breadth = Object.assign({}, r.data, {_at: r.updated_at});
     else if (r.kind === 'xy_day') out.xy.push(Object.assign({}, r.data, {_id: r.id}));
+    else if (r.kind === 'cx_day') out.cx.push(Object.assign({}, r.data, {_id: r.id}));
     else if (r.kind === 'signal') out.signals.push(Object.assign({}, r.data, {_id: r.id}));
     else if (r.kind === 'trade') out.trades.push(Object.assign({}, r.data, {_id: r.id}));
   }
@@ -186,12 +187,12 @@ function breadthCard(B) {
 }
 
 function holdingsCard(s, trades) {
-  const open = trades.filter(t => ['买单已下', '持有中', '收盘卖单已下'].includes(t.status));
+  const open = trades.filter(t => ['买单已下', '待开盘', '开盘单已挂', '持有中', '收盘卖单已下'].includes(t.status));
   const pos = {}; (s?.positions || []).forEach(p => pos[p.t] = p);
   const rows = open.map(t => {
     const p = pos[t.t], now = p?.price, r = t.entry && now ? now / t.entry - 1 : null;
     return `<tr><td>${ruleChip(ruleOf(t))}<b>${esc(t.t)}</b><div class="sub">${esc(t.status)}</div></td>
-      <td>${t.entry ? num(t.entry) : '限价 ' + num(t.buy_limit)}<div class="sub">${t.qty} 股</div></td>
+      <td>${t.entry ? num(t.entry) : '限价 ' + num(t.buy_limit ?? t.limit)}<div class="sub">${t.qty} 股</div></td>
       <td>${num(now)}<div class="${cls(r)}">${pct(r)}</div></td>
       <td>${num(t.tp_price)}${t.sl_price ? '<div class="sub">止损 ' + num(t.sl_price) + '</div>' : ''}<div class="sub">${esc(t.sell_day || '')} 收盘卖</div></td></tr>`;
   }).join('');
@@ -289,6 +290,24 @@ function xyCard(days, s) {
   return `<div class="card"><h2>新月量化 <span class="sub">T1/T2/T3/C1 · 美东日期</span></h2><div style="margin-bottom:6px">${mode}${src}</div>${items}</div>`;
 }
 
+function cxCard(days, s) {
+  const X = s?.settings?.chaoxi;
+  const mode = !X ? '' : !X.enabled ? `<span class="chip warn">没启用：${esc(X.why_off || '')}</span>` :
+    X.mode === 'live' ? '<span class="chip pick">模拟盘下单</span>' : '<span class="chip">空跑：只算不下单</span>';
+  const head = `<h2>潮汐量化 <span class="sub">K1 · 美东日期 · 收盘后筛选</span></h2><div style="margin-bottom:6px">${mode}${X ? '<span class="chip">' + esc(X.exchange) + ' 数据</span><span class="chip">每笔 $' + num(X.usd, 0) + '</span>' : ''}</div>`;
+  if (!days.length) return `<div class="card">${head}<p class="empty">还没有筛选记录（每个交易日收盘后 20 分钟，日本时间早上 6:20 左右）</p></div>`;
+  days.sort((a, b) => a._id < b._id ? 1 : -1);
+  const items = days.slice(0, 20).map((g, i) => {
+    const o = g.out || {}, picks = o.picks || [];
+    const chips = picks.map(t => `<span class="chip pick">${esc(t)}</span>`).join('') || '<span class="chip">无信号</span>';
+    const today = Object.entries(o.today || {}).map(([t, v]) => `<div class="row sub"><span>${esc(t)}</span><span>${esc(v)}</span></div>`).join('');
+    const msg = o.message ? `<p style="white-space:pre-line">${esc(o.message)}</p>` : '';
+    const meta = [`数据 ${esc(g.exchange || '')}`, g.have_today != null ? '当天数据 ' + g.have_today + '/6 只' : '', g.github ? 'GitHub ' + esc(g.github) : ''].filter(Boolean).join(' · ');
+    return `<details ${i === 0 ? 'open' : ''}><summary><span><b>${esc(g._id.slice(5))}</b> ${chips}</span><span class="sub">${g.mode === 'live' ? '下单' : '空跑'}</span></summary>
+      ${g.error ? '<p class="err">' + esc(g.error) + '</p>' : ''}${msg}${today}<div class="sub">${meta}${g.missing?.length ? '｜缺：' + esc(g.missing.join(',')) : ''}</div></details>`; }).join('');
+  return `<div class="card">${head}${items}</div>`;
+}
+
 const screenTime = g => new Date(g.screened_at || (dateOf(g) + 'T12:00:00Z')).getTime();
 
 async function render() {
@@ -296,7 +315,7 @@ async function render() {
   try {
     const d = await fetchDocs();
     app.innerHTML = `<h1>三日月量化 <button class="link" id="out">退出</button></h1>
-      ${statusCard(d.status, d.trades)}${liveCard(d.live)}${breadthCard(d.breadth)}${holdingsCard(d.status, d.trades)}${signalsCard(d.signals)}${xyCard(d.xy, d.status)}${statsCard(d.trades.filter(t => !XY.includes(ruleOf(t))), '交易记录 · 三日月 D1/U1/E1')}${statsCard(d.trades.filter(t => XY.includes(ruleOf(t))), '交易记录 · 新月 T1/T2/T3/C1', '收益已扣成本（T1/T2 0.3%，T3/C1 0.1%，和记录页面一致）。')}
+      ${statusCard(d.status, d.trades)}${liveCard(d.live)}${breadthCard(d.breadth)}${holdingsCard(d.status, d.trades)}${signalsCard(d.signals)}${xyCard(d.xy, d.status)}${cxCard(d.cx, d.status)}${statsCard(d.trades.filter(t => !XY.includes(ruleOf(t)) && ruleOf(t) !== 'K1'), '交易记录 · 三日月 D1/U1/E1')}${statsCard(d.trades.filter(t => XY.includes(ruleOf(t))), '交易记录 · 新月 T1/T2/T3/C1', '收益已扣成本（T1/T2 0.3%，T3/C1 0.1%，和记录页面一致）。')}${statsCard(d.trades.filter(t => ruleOf(t) === 'K1'), '交易记录 · 潮汐 K1', '收益已扣 0.15% 成本（和记录页面一致）。')}
       <p class="sub" style="text-align:center">页面每分钟自动刷新 · ${new Date().toLocaleTimeString('zh-CN', {timeZone: 'Asia/Tokyo'})}</p>`;
     $('#out').onclick = async () => { await sb.auth.signOut(); loginView(); };
   } catch (e) {
