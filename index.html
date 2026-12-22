@@ -129,7 +129,7 @@ function setupView(msg) {
     <input id="k" placeholder="Publishable key（sb_publishable_…）" value="${esc(c.key || '')}" autocapitalize="off" autocorrect="off">
     <button class="btn" id="save">下一步</button>${msg ? `<p class="err">${esc(msg)}</p>` : ''}</div>`;
   $('#save').onclick = () => {
-    const url = $('#u').value.trim().replace(/\/+$/, ''), key = $('#k').value.trim();
+    const raw = $('#u').value.trim(), url = (raw.match(/^https:\/\/[a-z0-9-]+\.supabase\.co(?=\/|$)/i) || [raw.replace(/\/+$/, '')])[0], key = $('#k').value.trim();
     if (!/^https:\/\/.+/.test(url) || !key) return setupView('两项都要填，URL 以 https:// 开头');
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) return setupView('Project URL 的格式应该是 https://一串字母.supabase.co。现在填的不是这个格式，可能填成了 Supabase 后台页面的网址。');
     if (key.startsWith('sb_secret_') || key.includes('service_role')) return setupView('这是 secret key，不能放在网页里。请填 Publishable key。');
