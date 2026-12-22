@@ -95,7 +95,7 @@ summary .r{flex:none;font-size:13px}
 .famrow{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;color:inherit;font:inherit;margin:0;border-radius:0}
 .famrow:first-of-type{border-top:0}
 .famrow b{font:600 15px var(--serif);letter-spacing:.05em}
-input,button.btn{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;margin:6px 0}
+input,button.btn{font:inherit;font-size:16px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;margin:6px 0}
 button.btn{background:var(--text);color:var(--card);border:0;font-weight:600;cursor:pointer}
 button.link{all:unset;cursor:pointer;color:var(--accent);font-size:13px}
 .empty{color:var(--sub);font-size:13px;padding:4px 0;margin:0}
@@ -131,6 +131,7 @@ function setupView(msg) {
   $('#save').onclick = () => {
     const url = $('#u').value.trim().replace(/\/+$/, ''), key = $('#k').value.trim();
     if (!/^https:\/\/.+/.test(url) || !key) return setupView('两项都要填，URL 以 https:// 开头');
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) return setupView('Project URL 的格式应该是 https://一串字母.supabase.co。现在填的不是这个格式，可能填成了 Supabase 后台页面的网址。');
     if (key.startsWith('sb_secret_') || key.includes('service_role')) return setupView('这是 secret key，不能放在网页里。请填 Publishable key。');
     saveCfg({url, key}); start();
   };
@@ -145,7 +146,7 @@ function loginView(msg) {
   $('#go').onclick = async () => {
     $('#go').textContent = '登录中…';
     const {error} = await sb.auth.signInWithPassword({email: $('#e').value.trim(), password: $('#p').value});
-    if (error) return loginView('登录失败：' + error.message);
+    if (error) return loginView(/load failed|failed to fetch|network/i.test(error.message) ? '连不上 Supabase（' + error.message + '）。多半是 Project URL 填错了：点下面的“重新填写 Supabase 设置”，确认它是 https://一串字母.supabase.co。如果确认没错，换个网络再试。' : '登录失败：' + error.message);
     render();
   };
   $('#reset').onclick = () => { localStorage.removeItem(CFG_KEY); setupView(); };
