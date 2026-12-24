@@ -21,6 +21,7 @@
 .f-jogen{--hue:#93c4f4;--deep:#143556}
 .f-kagen{--hue:#c9b3f2;--deep:#2c2150}
 .f-tsukikage{--hue:#f5b27a;--deep:#4a2a17}
+.f-zangetsu{--hue:#8fd0a8;--deep:#153a2c}
 .seg{display:flex;gap:6px;margin:14px 0 4px}
 .seg button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit;font-weight:600;padding:4px 6px;cursor:pointer}
 .seg button small{display:block;font-weight:400;font-size:11px;color:var(--sub)}
@@ -223,8 +224,8 @@ function tonight() {
   return {p: age / SYN, age, name: names.find(([a]) => age < a)[1]};
 }
 
-// ---------------------------------------------------------------- 七套规则
-const RULE_TXT = {D1: '超跌回补', U1: '隔夜补涨', E1: '财报跳空', T1: '小盘·放量超卖', T2: '小盘·收窄吸筹', T3: '网安·弱收盘反弹', C1: '网安·动荡期抄底', K1: '高空头放量', B1: '急跌周抄底', F3: '三力选股', H1: '半仓强趋势', M1: '月升·买最强', M2: '月落·买回调', M3: '看脾气切换'};
+// ---------------------------------------------------------------- 八套规则
+const RULE_TXT = {D1: '超跌回补', U1: '隔夜补涨', E1: '财报跳空', T1: '小盘·放量超卖', T2: '小盘·收窄吸筹', T3: '网安·弱收盘反弹', C1: '网安·动荡期抄底', K1: '高空头放量', B1: '急跌周抄底', F3: '三力选股', H1: '半仓强趋势', M1: '月升·买最强', M2: '月落·买回调', M3: '看脾气切换', W2: '强势股缩量'};
 const XY = ['T1', 'T2', 'T3', 'C1'];
 const OPEN_ST = ['买单已下', '待开盘', '开盘单已挂', '持有中', '收盘卖单已下', '开盘卖单已下'];
 const FAMS = [
@@ -242,6 +243,8 @@ const FAMS = [
    idea: '只买业绩过关的强势股，最多用一半资金，拿一个财报周期', when: '每个交易日早上 7:00 左右判断，当晚开盘 30 分钟后买卖（日本冬令时间）', cost: '收益已扣 0.1% 成本。'},
   {id: 'tsukikage', name: '月影', rules: ['M1', 'M2', 'M3'], glyph: s => moon(0.38, s), cfg: 'yue',
    idea: '拿一个月的波段：M3 下单，M1、M2 只记录，当对照', when: '每个交易日早上 7:20 左右选股，当晚开盘买卖（日本冬令时间）', cost: '收益已扣 0.2% 成本。'},
+  {id: 'zangetsu', name: '残月', rules: ['W2'], glyph: s => moon(0.88, s), cfg: 'yue',
+   idea: '近三个月很强的股票，成交量突然缩下来时买，拿 15 个交易日', when: '每个交易日早上 7:20 左右选股，当晚开盘买卖（日本冬令时间）', cost: '收益已扣 0.2% 成本。'},
 ];
 const FAM_OF = {}; FAMS.forEach(f => f.rules.forEach(r => FAM_OF[r] = f));
 let GUARD = {}, DATA = null, TAB = 'all', OPENED = {};
@@ -262,11 +265,11 @@ function modeOf(f, s) {
   if (!X) return {chips: '<span class="chip">服务器上还没装这套规则</span>', live: false};
   if (!X.enabled) return {chips: `<span class="chip warn">没启用：${esc(X.why_off || '')}</span>`, live: false};
   const usd = typeof X.usd === 'object' ? X.usd?.T1 : X.usd;
-  return {live: X.mode === 'live', chips: (X.order ? (X.order.length ? '<span class="chip live">' + X.order.join('、') + ' 模拟盘下单</span>' : '<span class="chip">三套都只记录</span>') : X.mode === 'live' ? '<span class="chip live">模拟盘下单</span>' : '<span class="chip">空跑：只算不下单</span>') + `<span class="chip">每${f.id === 'manyue' || f.id === 'jogen' || f.cfg === 'yue' ? '只' : f.id === 'kagen' ? '批' : '笔'} $${X.usd_range ? X.usd_range.map(v => num(v, 0)).join('–') + '，越野买越少' : num(usd, 0)}</span>`};
+  return {live: X.order ? f.rules.some(r => X.order.includes(r)) : X.mode === 'live', chips: (X.order ? (f.rules.some(r => X.order.includes(r)) ? '<span class="chip live">' + f.rules.filter(r => X.order.includes(r)).join('、') + ' 模拟盘下单</span>' : '<span class="chip">只记录</span>') : X.mode === 'live' ? '<span class="chip live">模拟盘下单</span>' : '<span class="chip">空跑：只算不下单</span>') + `<span class="chip">每${f.id === 'manyue' || f.id === 'jogen' || f.cfg === 'yue' ? '只' : f.id === 'kagen' ? '批' : '笔'} $${X.usd_range ? X.usd_range.map(v => num(v, 0)).join('–') + '，越野买越少' : num(usd, 0)}</span>`};
 }
 
 // ---------------------------------------------------------------- 通用部件
-// 一条记录：日期、选中的股票、右侧一句话，点开看细节。七套规则都用这一个样式。
+// 一条记录：日期、选中的股票、右侧一句话，点开看细节。八套规则都用这一个样式。
 function entry(k, i, {date, chips, right, rightCls = 'sub', body, open}) {
   const o = k in OPENED ? OPENED[k] : open;
   return `<details data-k="${esc(k)}" class="${i ? '' : 'first'}" ${o ? 'open' : ''}><summary><span><b>${esc(date)}</b> ${chips}</span><span class="r ${rightCls}">${right || ''}</span></summary>${body}</details>`;
@@ -283,7 +286,7 @@ function holdRows(open, s, withRule) {
   return open.map(t => {
     const r0 = ruleOf(t), p = t.virtual ? null : pos[t.t], now = p?.price ?? t.last, r = t.entry && now ? now / t.entry - 1 : null;
     const exit = [t.tp_price ? '止盈 ' + num(t.tp_price) : '', t.sl_price ? '止损 ' + num(t.sl_price) : '',
-      t.sell_day ? esc(t.sell_day.slice(5)) + (['F3', 'M1', 'M2', 'M3'].includes(r0) ? ' 开盘卖' : ' 收盘卖') : t.last_day ? '最晚 ' + esc(t.last_day.slice(5)) + ' 开盘卖' : r0 === 'F3' ? '跌出前 5 名时卖' : r0 === 'H1' && t.entry ? '分批止盈' : ''].filter(Boolean);
+      t.sell_day ? esc(t.sell_day.slice(5)) + (['F3', 'M1', 'M2', 'M3', 'W2'].includes(r0) ? ' 开盘卖' : ' 收盘卖') : t.last_day ? '最晚 ' + esc(t.last_day.slice(5)) + ' 开盘卖' : r0 === 'F3' ? '跌出前 5 名时卖' : r0 === 'H1' && t.entry ? '分批止盈' : ''].filter(Boolean);
     return `<tr><td>${withRule ? ruleChip(r0) : ''}<b>${esc(t.t)}</b><div class="sub">${esc(t.status)}</div></td>
       <td>${t.entry ? num(t.entry) : '限价 ' + num(t.buy_limit ?? t.limit)}<div class="sub">${t.qty ?? '—'} 股</div></td>
       <td>${num(now)}<div class="${cls(r)}">${pct(r)}</div></td>
@@ -383,6 +386,7 @@ const recs = {
       return entry('kg:' + g._id, i, {date: g._id.slice(5), chips: g.error ? '<span class="chip warn">判断失败</span>' : picksChips(g.picks || []),
         right: '合格 ' + (g.ok_names || []).length + ' 只', open: i === 0, body: body + `<div class="sub">${metaLine(g)}</div>`}); }), 20, '还没有判断记录');
   },
+  zangetsu: d => yueRecs(d, 'W2'),
 };
 
 // 月影：一个窗口里放三套，顶上对照表，下面用按钮切换看哪一套
@@ -424,16 +428,16 @@ function yueRecs(d, r) {
     const top = (g.rank?.[r] || []).slice(0, 8), extra = buy.filter(t => !top.includes(t));
     const temper = v => v == null ? '—' : v > 0 ? '追涨' : v < 0 ? '抄底' : '不明';
     const rows = top.concat(extra).map(t => { const x = info[t] || {};
-      return `<tr><td>${buy.includes(t) ? '<span class="chip pick">' + esc(t) + '</span>' : esc(t)}<div class="sub">${esc(x.sec || '')}</div></td><td class="${cls(x.r21)}">${pct(x.r21)}</td><td class="${r === 'M3' ? '' : cls(x.r63)}">${r === 'M3' ? temper(x.temper) : pct(x.r63)}</td><td>${x.vol == null ? '—' : '±' + Math.round(x.vol * 100) + '%'}</td></tr>`; }).join('');
+      return `<tr><td>${buy.includes(t) ? '<span class="chip pick">' + esc(t) + '</span>' : esc(t)}<div class="sub">${esc(x.sec || '')}</div></td><td class="${cls(x.r21)}">${pct(x.r21)}</td><td class="${r === 'M3' ? '' : cls(x.r63)}">${r === 'M3' ? temper(x.temper) : pct(x.r63)}</td><td>${r === 'W2' ? (x.vr == null ? '—' : x.vr.toFixed(2) + ' 倍') : x.vol == null ? '—' : '±' + Math.round(x.vol * 100) + '%'}</td></tr>`; }).join('');
     const body = g.error ? `<p class="err">${esc(g.error)}</p>` :
-      `<table><tr><th>名次靠前的</th><th>近一个月</th><th>${r === 'M3' ? '脾气' : '近三个月'}</th><th>月波动</th></tr>${rows}</table>
+      `<table><tr><th>名次靠前的</th><th>近一个月</th><th>${r === 'M3' ? '脾气' : '近三个月'}</th><th>${r === 'W2' ? '成交量' : '月波动'}</th></tr>${rows}</table>
        <div class="check">${esc(g.entry_day || '')} 开盘：买 <b>${esc(buy.join('、') || '无')}</b>，卖 <b>${esc(sell.map(x => x.t + '（' + x.why + '）').join('、') || '无')}</b></div>
-       <div class="sub">有空位才买，最多同时持有 5 只。${g.skip?.[r] ? '跳过：' + esc(g.skip[r].join('；')) : ''}${esc(g.note?.[r] || '')}</div>`;
+       <div class="sub">有空位才买，最多同时持有 5 只。${r === 'W2' ? '成交量是和前 50 日平均比。' : ''}${g.skip?.[r] ? '跳过：' + esc(g.skip[r].join('；')) : ''}${esc(g.note?.[r] || '')}</div>`;
     return entry('yu' + r + ':' + g._id, i, {date: g._id.slice(5), chips: g.error ? '<span class="chip warn">选股失败</span>' : buy.length ? picksChips(buy) : '<span class="chip">不用买</span>',
       right: sell.length ? '卖 ' + sell.length + ' 只' : '', open: i === 0, body: body + `<div class="sub">${metaLine(g, 106)}</div>`}); }), 20, '还没有选股记录');
 }
 
-// ---------------------------------------------------------------- 监视窗口：七套规则同一个结构
+// ---------------------------------------------------------------- 监视窗口：八套规则同一个结构
 function panel(f, d) {
   const s = d.status, M = modeOf(f, s), T = tally(f, d.trades), open = tradesOf(f, d.trades).filter(isOpen);
   const paused = f.rules.filter(r => GUARD[r]?.paused);
@@ -470,7 +474,7 @@ function famCard(d) {
     return `<button class="famrow f-${f.id}" data-tab="${f.id}">${f.glyph(26)}
       <span><b>${f.name}</b> <span class="sub">${f.rules.join(' ')}</span><div class="sub">${M.live ? '<span class="up">下单中</span>' : '空跑'}，持仓 ${nOpen} 只，已完成 ${T.n} 笔${T.win != null ? '，胜率 ' + Math.round(T.win * 100) + '%' : ''}</div></span>
       <span class="${cls(T.n ? T.pnl : null)}" style="font-weight:650">${T.n ? (T.pnl < 0 ? '−' : '+') + '$' + num(Math.abs(T.pnl), 0) : '—'}</span></button>`; }).join('');
-  return `<div class="card"><h3>七套规则</h3>${rows}</div>`;
+  return `<div class="card"><h3>八套规则</h3>${rows}</div>`;
 }
 function holdingsCard(s, trades) {
   const open = trades.filter(isOpen);
