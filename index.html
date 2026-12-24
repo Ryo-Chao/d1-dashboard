@@ -11,107 +11,104 @@
 <title>三日月量化 · 看板</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#eceef4;--card:#fbfbfd;--line:#dde0ea;--text:#141a2d;--sub:#657089;--up:#0b8a45;--down:#cf3b3b;--warn:#a87400;--accent:#3b55b8;--chip:#e9ecf3;
-  --sky:#0d1430;--lit:#f4e9c4;--shade:#2a3354;--serif:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","Hiragino Mincho ProN",serif}
-@media (prefers-color-scheme:dark){:root{--bg:#090d1b;--card:#121930;--line:#222b47;--text:#e7eaf4;--sub:#8c96b2;--up:#4cc487;--down:#f07373;--warn:#e3b23c;--accent:#93a6f5;--chip:#1b2440}}
-.f-mikazuki{--hue:#e3c26a;--deep:#3a3115}
-.f-xinyue{--hue:#9aa7ee;--deep:#1c2452}
-.f-chaoxi{--hue:#62cfd0;--deep:#0d3a44}
-.f-manyue{--hue:#f0a9c0;--deep:#44203a}
-.f-jogen{--hue:#93c4f4;--deep:#143556}
-.f-kagen{--hue:#c9b3f2;--deep:#2c2150}
-.f-tsukikage{--hue:#f5b27a;--deep:#4a2a17}
-.f-zangetsu{--hue:#8fd0a8;--deep:#153a2c}
-.seg{display:flex;gap:6px;margin:14px 0 4px}
-.seg button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit;font-weight:600;padding:4px 6px;cursor:pointer}
-.seg button small{display:block;font-weight:400;font-size:11px;color:var(--sub)}
-.seg button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+:root{--bg:#e9ecf3;--card:#f8f9fc;--line:#e1e5ee;--text:#18203a;--sub:#626c86;--up:#0b7f45;--down:#c93a3f;--warn:#946600;--accent:#3a53b0;--chip:#e8ebf4;
+  --lit:#f6ecc9;--sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif;--serif:ui-serif,"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","Hiragino Mincho ProN",serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0f20;--card:#121930;--line:#1f2845;--text:#e6e9f4;--sub:#929cb8;--up:#58c98e;--down:#f27b7b;--warn:#e0b34a;--accent:#9dadf3;--chip:#1c2542}}
+/* 每套规则一种夜色：hue 是月光，deep 是天边，sea 是海面 */
+.f-all{--hue:#f3e3b0;--deep:#35467f;--sea:#0f1a3d}
+.f-mikazuki{--hue:#ecc873;--deep:#5a4a35;--sea:#1c1b2b}
+.f-xinyue{--hue:#a9b4f2;--deep:#262f63;--sea:#0b1029}
+.f-chaoxi{--hue:#7bdcdb;--deep:#1c5a68;--sea:#082a38}
+.f-manyue{--hue:#f5bccd;--deep:#6d3a5a;--sea:#25152f}
+.f-jogen{--hue:#a5cff6;--deep:#28588a;--sea:#0c203d}
+.f-kagen{--hue:#d2bff5;--deep:#4a3a80;--sea:#191436}
+.f-tsukikage{--hue:#f6bd8b;--deep:#74452f;--sea:#241823}
+.f-zangetsu{--hue:#9bd9b4;--deep:#22604d;--sea:#0a2529}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 0 48px;font-variant-numeric:tabular-nums}
-main{max-width:720px;margin:0 auto;padding:0 12px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans);padding:0 0 56px;font-variant-numeric:tabular-nums}
+main{max-width:720px;margin:0 auto;padding:0 14px}
 svg.moon{display:block;flex:none}
 
-/* 页头：今晚的月亮 */
-.top{display:flex;align-items:center;gap:12px;padding:16px 4px 12px}
-.top h1{font:600 22px/1.2 var(--serif);margin:0;letter-spacing:.04em}
-.top .tonight{color:var(--sub);font-size:12.5px;margin-top:2px}
-.top .sp{flex:1}
+/* 夜海：总览是今晚的月亮，每套规则是它自己的月相 */
+.night{position:relative;overflow:hidden;margin:0 -14px;padding:calc(env(safe-area-inset-top) + 18px) 20px 0;min-height:292px;color:#f3f5fd;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#080d22 0,#101a3f 46%,var(--deep) 100%)}
+.night.short{min-height:180px}
+@media (min-width:720px){.night{border-radius:0 0 22px 22px}}
+.night>svg.scene{position:absolute;left:0;top:0;width:100%;height:100%}
+.night>div{position:relative}
+.night h1{font:600 20px/1.3 var(--serif);letter-spacing:.1em;margin:0}
+.night h1 small{font:500 13px/1 var(--sans);letter-spacing:.02em;color:var(--hue);margin-left:8px}
+.night .note{font-size:13px;line-height:1.5;color:#c3cbe6;margin-top:4px;max-width:16em}
+.night .worth{margin-top:26px}
+.night .worth span{display:block;font-size:13px;color:#c3cbe6}
+.night .worth b{display:block;font:500 40px/1.15 var(--serif);letter-spacing:-.01em;margin-top:2px}
+.night .worth b small{font:500 14px/1 var(--sans);letter-spacing:0;color:#c3cbe6;margin-left:7px}
+.night .stats{display:flex;gap:26px;margin-top:auto;padding:22px 0 18px}
+.night .stats span{display:block;font-size:12px;color:#c3cbe6}
+.night .stats b{display:block;font-size:16px;font-weight:600;line-height:1.35}
+.night .up{color:#86e5b0}.night .down{color:#ffa3a3}
+.state{display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--sub);padding:12px 4px 0}
+.state .dot{flex:none;margin:0;transform:translateY(-1px)}
+.state b{color:var(--text);font-weight:600}
 
-/* 七个月相标签 */
-.tabs{position:sticky;top:0;z-index:5;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;background:var(--bg);padding:6px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+/* 一行月相按钮，左右滑动 */
+.tabs{position:sticky;top:0;z-index:5;display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;background:var(--bg);margin:0 -14px 14px;padding:10px 10px 8px}
 .tabs::-webkit-scrollbar{display:none}
 .tabs.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
-.tabs button{all:unset;box-sizing:border-box;flex:1 0 54px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 7px;border-radius:10px;font-size:12px;color:var(--sub);position:relative}
-.tabs button[aria-selected=true]{color:var(--text);font-weight:600;background:var(--card)}
-.tabs button[aria-selected=true]::after{content:"";position:absolute;bottom:2px;width:18px;height:2px;border-radius:2px;background:var(--hue,var(--text))}
-.tabs button:focus-visible,button:focus-visible,summary:focus-visible,.famrow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tabs i{position:absolute;top:4px;right:calc(50% - 16px);width:6px;height:6px;border-radius:50%;background:var(--up)}
+.tabs button{all:unset;box-sizing:border-box;flex:1 0 57px;min-height:56px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--sub);position:relative}
+.tabs button svg{opacity:.7}
+.tabs button[aria-selected=true]{color:var(--text);font-weight:600}
+.tabs button[aria-selected=true] svg{opacity:1;border-radius:50%;box-shadow:0 0 0 2.5px var(--bg),0 0 0 4.5px var(--accent)}
+.tabs button:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.tabs i{position:absolute;top:4px;right:calc(50% - 20px);width:7px;height:7px;border-radius:50%;background:var(--up);box-shadow:0 0 0 2px var(--bg)}
 
-/* 夜空横幅：每套规则一张 */
-.sky{position:relative;overflow:hidden;border-radius:14px 14px 0 0;padding:16px 14px 14px;color:#eef1fb;display:flex;gap:14px;align-items:center;
-  background:radial-gradient(120% 140% at 12% 50%,var(--deep) 0,var(--sky) 62%)}
-.sky::before{content:"";position:absolute;inset:0;opacity:.75;pointer-events:none;background:
-  radial-gradient(1.5px 1.5px at 62% 22%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 78% 58%,#fff 50%,transparent 51%),
-  radial-gradient(1.4px 1.4px at 88% 26%,var(--hue) 50%,transparent 51%),radial-gradient(1.5px 1.5px at 47% 72%,#fff 50%,transparent 51%),
-  radial-gradient(1.5px 1.5px at 94% 74%,#fff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 70% 84%,var(--hue) 50%,transparent 51%)}
-.f-xinyue .sky::before{opacity:1;background:
-  radial-gradient(1.5px 1.5px at 30% 18%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 44% 64%,#fff 50%,transparent 51%),radial-gradient(1.4px 1.4px at 58% 30%,var(--hue) 50%,transparent 51%),
-  radial-gradient(1.5px 1.5px at 66% 76%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 74% 18%,#fff 50%,transparent 51%),radial-gradient(1.4px 1.4px at 82% 52%,#fff 50%,transparent 51%),
-  radial-gradient(1.5px 1.5px at 90% 82%,var(--hue) 50%,transparent 51%),radial-gradient(1.5px 1.5px at 95% 30%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 52% 88%,#fff 50%,transparent 51%)}
-.f-manyue .sky::before{opacity:.35}
-.f-jogen .sky::before{background:
-  radial-gradient(1.5px 1.5px at 55% 30%,#fff 50%,transparent 51%),radial-gradient(1.4px 1.4px at 72% 20%,var(--hue) 50%,transparent 51%),
-  radial-gradient(1.5px 1.5px at 84% 62%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 93% 34%,#fff 50%,transparent 51%)}
-.sky .halo{position:relative;border-radius:50%;box-shadow:0 0 22px 2px color-mix(in srgb,var(--hue) 45%,transparent)}
-.f-manyue .sky .halo{box-shadow:0 0 34px 8px color-mix(in srgb,var(--hue) 55%,transparent)}
-.f-xinyue .sky .halo{box-shadow:none}
-.sky .txt{position:relative;min-width:0}
-.sky h2{font:600 21px/1.2 var(--serif);margin:0;letter-spacing:.08em;color:#fff}
-.sky h2 small{font:500 12px/1 -apple-system,"PingFang SC",sans-serif;letter-spacing:0;color:var(--hue);margin-left:8px}
-.sky p{margin:3px 0 0;font-size:12.5px;color:#b9c1dc}
-.sky .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:26px;opacity:.55}
-
-.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px}
-.panel>.in{padding:12px 14px 14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-h3{font-size:13px;margin:16px 0 6px;color:var(--sub);font-weight:600}
-.card>h3:first-child,.in>h3:first-child{margin-top:0}
+/* 内容 */
+.card,.panel{background:var(--card);border-radius:18px;padding:18px 16px 14px;margin-bottom:14px}
+h3{font:600 17px/1.35 var(--serif);letter-spacing:.04em;margin:28px 0 6px}
+.card>h3:first-child,.panel>h3:first-child{margin-top:0}
+h3 span{font:400 13px/1 var(--sans);letter-spacing:0;color:var(--sub)}
 .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .sub{color:var(--sub);font-size:13px}
 .up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
-.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:10px;margin-top:10px}
-.kpi div{padding:8px 10px;border-left:1px solid var(--line);min-width:0}
-.kpi div:first-child{border-left:0}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:12px 0 4px}
+.kpi div{min-width:0}
 .kpi div>span{display:block;color:var(--sub);font-size:12px}
 .kpi div>span.up{color:var(--up)}.kpi div>span.down{color:var(--down)}
-.kpi b{display:block;font-size:17px;font-weight:650;line-height:1.3}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.kpi b{display:block;font-size:19px;font-weight:600;line-height:1.35}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 0 9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:top}
+th{padding-top:4px;padding-bottom:6px;color:var(--sub);font-weight:400;font-size:12px}
 tr:last-child td{border-bottom:0}
-th:first-child,td:first-child{text-align:left}
-th{color:var(--sub);font-weight:500;font-size:12px}
-.chip{display:inline-block;background:var(--chip);border-radius:6px;padding:1px 7px;font-size:12px;margin:0 4px 4px 0}
-.pick{background:var(--text);color:var(--card);font-weight:600}
-.rule{background:none;border:1px solid var(--sub);color:var(--text);font-weight:600;padding:0 5px;font-size:11px;vertical-align:1px}
-.live{background:color-mix(in srgb,var(--up) 16%,transparent);color:var(--up);font-weight:600}
-.chip.warn{background:color-mix(in srgb,var(--warn) 18%,transparent)}
-details{border-top:1px solid var(--line);padding:8px 0}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td>div,td .sub{font-size:12.5px}
+td b{font-weight:600}
+.chip{display:inline-block;background:var(--chip);border-radius:7px;padding:2px 8px;font-size:12px;margin:0 4px 4px 0}
+.pick{background:var(--accent);color:var(--card);font-weight:600}
+.rule{background:none;color:var(--sub);padding:0;margin:0 6px 0 0}
+.live{background:color-mix(in srgb,var(--up) 14%,transparent);color:var(--up);font-weight:600}
+.chip.warn{background:color-mix(in srgb,var(--warn) 16%,transparent)}
+details{border-top:1px solid var(--line);padding:11px 0}
 details.first{border-top:0}
 summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 summary::-webkit-details-marker{display:none}
 summary .r{flex:none;font-size:13px}
-.check{font-size:13px;margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--chip)}
-.more>summary{justify-content:center;color:var(--accent);font-size:13px}
-.famrow{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;color:inherit;font:inherit;margin:0;border-radius:0}
+.check{font-size:13px;margin:8px 0;padding:10px 12px;border-radius:10px;background:var(--chip)}
+.more>summary{justify-content:center;color:var(--accent);font-size:14px}
+.famrow{all:unset;box-sizing:border-box;display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;width:100%}
 .famrow:first-of-type{border-top:0}
-.famrow b{font:600 15px var(--serif);letter-spacing:.05em}
-input,button.btn{font:inherit;font-size:16px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;margin:6px 0}
-button.btn{background:var(--text);color:var(--card);border:0;font-weight:600;cursor:pointer}
-button.link{all:unset;cursor:pointer;color:var(--accent);font-size:13px}
-.empty{color:var(--sub);font-size:13px;padding:4px 0;margin:0}
+.famrow b{font:600 17px/1.3 var(--serif);letter-spacing:.06em}
+.famrow .money{font-size:16px;font-weight:600}
+.seg{display:flex;gap:4px;margin:20px 0 10px;padding:4px;border-radius:14px;background:var(--chip)}
+.seg button{all:unset;box-sizing:border-box;flex:1;min-height:46px;border-radius:10px;font-weight:600;font-size:14px;line-height:1.3;padding:6px 4px;text-align:center;cursor:pointer;color:var(--sub)}
+.seg button small{display:block;font-weight:400;font-size:11.5px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--text)}
+input,button.btn{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);width:100%;margin:6px 0}
+button.btn{background:var(--accent);color:var(--card);border:0;font-weight:600;cursor:pointer}
+button.link{all:unset;cursor:pointer;color:var(--accent);font-size:13px;padding:6px 0}
+.empty{color:var(--sub);font-size:14px;padding:4px 0;margin:0}
 .err{color:var(--down);font-size:13px;white-space:pre-wrap}
-.foot{text-align:center;color:var(--sub);font-size:12px;margin-top:16px}
+.foot{text-align:center;color:var(--sub);font-size:12px;margin-top:20px;line-height:2}
 </style>
 </head>
 <body>
@@ -134,7 +131,7 @@ function saveCfg(c) { try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } 
 
 function setupView(msg) {
   const c = loadCfg() || {};
-  app.innerHTML = `${topBar(false)}<div class="card"><h3>首次设置</h3>
+  app.innerHTML = `${topBar()}<div class="card"><h3>首次设置</h3>
     <p class="sub">这两项在 Supabase 项目的 Settings → API Keys 里能找到。只填 <b>Publishable key</b>（sb_publishable_ 开头），不要填 secret key。只保存在这台设备的浏览器里。</p>
     <input id="u" placeholder="Project URL，例如 https://xxxx.supabase.co" value="${esc(c.url || '')}" autocapitalize="off" autocorrect="off">
     <input id="k" placeholder="Publishable key（sb_publishable_…）" value="${esc(c.key || '')}" autocapitalize="off" autocorrect="off">
@@ -149,7 +146,7 @@ function setupView(msg) {
 }
 
 function loginView(msg) {
-  app.innerHTML = `${topBar(false)}<div class="card"><h3>登录</h3>
+  app.innerHTML = `${topBar()}<div class="card"><h3>登录</h3>
     <input id="e" type="email" placeholder="邮箱" autocomplete="username">
     <input id="p" type="password" placeholder="密码" autocomplete="current-password">
     <button class="btn" id="go">登录</button>${msg ? `<p class="err">${esc(msg)}</p>` : ''}
@@ -231,21 +228,21 @@ const RULE_TXT = {D1: '超跌回补', U1: '隔夜补涨', E1: '财报跳空', T1
 const XY = ['T1', 'T2', 'T3', 'C1'];
 const OPEN_ST = ['买单已下', '待开盘', '开盘单已挂', '持有中', '收盘卖单已下', '开盘卖单已下'];
 const FAMS = [
-  {id: 'mikazuki', name: '三日月', rules: ['D1', 'U1', 'E1'], glyph: s => moon(0.13, s), cfg: null,
+  {id: 'mikazuki', p: 0.13, name: '三日月', rules: ['D1', 'U1', 'E1'], glyph: s => moon(0.13, s), cfg: null,
    idea: '跌多了买回补，隔夜和财报跳空跟一天', when: 'U1、E1 每个交易日 16:00 选股，D1 清晨 5 点左右（日本时间）', cost: '收益已扣 0.1% 成本。'},
-  {id: 'xinyue', name: '新月', rules: XY, glyph: s => moon(0, s), cfg: 'xinyue',
+  {id: 'xinyue', p: 0, name: '新月', rules: XY, glyph: s => moon(0, s), cfg: 'xinyue',
    idea: '小盘股和网络安全股，超卖后买反弹', when: '每个全天交易日清晨 5:44 左右选股（日本时间）', cost: '收益已扣成本（T1、T2 0.3%，T3、C1 0.1%）。'},
-  {id: 'chaoxi', name: '潮汐', rules: ['K1'], glyph: s => tideMoon(s), cfg: 'chaoxi',
+  {id: 'chaoxi', p: 0.42, name: '潮汐', rules: ['K1'], glyph: s => tideMoon(s), cfg: 'chaoxi',
    idea: '空头多的股票放量时跟进', when: '每个交易日收盘后 20 分钟选股，早上 6:20 左右（日本时间）', cost: '收益已扣 0.15% 成本。'},
-  {id: 'manyue', name: '满月', rules: ['B1'], glyph: s => moon(0.5, s), cfg: 'manyue',
+  {id: 'manyue', p: 0.5, name: '满月', rules: ['B1'], glyph: s => moon(0.5, s), cfg: 'manyue',
    idea: '大盘一周跌 2% 以上时，买跌得最多的 5 只，持有一周', when: '每周最后一个交易日收盘后判断，周六早上 6:30 左右（日本时间）', cost: '收益已扣 0.3% 成本。'},
-  {id: 'jogen', name: '上弦', rules: ['F3'], glyph: s => moon(0.25, s), cfg: 'jogen',
+  {id: 'jogen', p: 0.25, name: '上弦', rules: ['F3'], glyph: s => moon(0.25, s), cfg: 'jogen',
    idea: '大涨、动量、惜售三项打分，持有前 5 名，每月换一次', when: '每月第一个交易日收盘后打分，早上 6:45 左右；第二天开盘换仓（日本时间）', cost: '收益已扣 0.2% 成本。'},
-  {id: 'kagen', name: '下弦', rules: ['H1'], glyph: s => moon(0.75, s), cfg: 'kagen',
+  {id: 'kagen', p: 0.75, name: '下弦', rules: ['H1'], glyph: s => moon(0.75, s), cfg: 'kagen',
    idea: '只买业绩过关的强势股，最多用一半资金，拿一个财报周期', when: '每个交易日早上 7:00 左右判断，当晚开盘 30 分钟后买卖（日本冬令时间）', cost: '收益已扣 0.1% 成本。'},
-  {id: 'tsukikage', name: '月影', rules: ['M1', 'M2', 'M3'], glyph: s => moon(0.38, s), cfg: 'yue',
+  {id: 'tsukikage', p: 0.38, name: '月影', rules: ['M1', 'M2', 'M3'], glyph: s => moon(0.38, s), cfg: 'yue',
    idea: '拿一个月的波段：M3 下单，M1、M2 只记录，当对照', when: '每个交易日早上 7:20 左右选股，当晚开盘买卖（日本冬令时间）', cost: '收益已扣 0.2% 成本。'},
-  {id: 'zangetsu', name: '残月', rules: ['W2'], glyph: s => moon(0.88, s), cfg: 'yue',
+  {id: 'zangetsu', p: 0.88, name: '残月', rules: ['W2'], glyph: s => moon(0.88, s), cfg: 'yue',
    idea: '近三个月很强的股票，成交量突然缩下来时买，拿 15 个交易日', when: '每个交易日早上 7:20 左右选股，当晚开盘买卖（日本冬令时间）', cost: '收益已扣 0.2% 成本。'},
 ];
 const FAM_OF = {}; FAMS.forEach(f => f.rules.forEach(r => FAM_OF[r] = f));
@@ -288,10 +285,10 @@ function holdRows(open, s, withRule) {
   return open.map(t => {
     const r0 = ruleOf(t), p = t.virtual ? null : pos[t.t], now = p?.price ?? t.last, r = t.entry && now ? now / t.entry - 1 : null;
     const exit = [t.tp_price ? '止盈 ' + num(t.tp_price) : '', t.sl_price ? '止损 ' + num(t.sl_price) : '',
-      t.sell_day ? esc(t.sell_day.slice(5)) + (['F3', 'M1', 'M2', 'M3', 'W2'].includes(r0) ? ' 开盘卖' : ' 收盘卖') : t.last_day ? '最晚 ' + esc(t.last_day.slice(5)) + ' 开盘卖' : r0 === 'F3' ? '跌出前 5 名时卖' : r0 === 'H1' && t.entry ? '分批止盈' : ''].filter(Boolean);
+      t.sell_day ? esc(t.sell_day.slice(5)) + (['F3', 'M1', 'M2', 'M3', 'W2'].includes(r0) ? ' 开盘卖' : ' 收盘卖') : t.last_day ? (t.sl_price ? '最晚 ' : '') + esc(t.last_day.slice(5)) + ' 开盘卖' : r0 === 'F3' ? '跌出前 5 名时卖' : r0 === 'H1' && t.entry ? '分批止盈' : ''].filter(Boolean);
     return `<tr><td>${withRule ? ruleChip(r0) : ''}<b>${esc(t.t)}</b><div class="sub">${esc(t.status)}</div></td>
       <td>${t.entry ? num(t.entry) : '限价 ' + num(t.buy_limit ?? t.limit)}<div class="sub">${t.qty ?? '—'} 股</div></td>
-      <td>${num(now)}<div class="${cls(r)}">${pct(r)}</div></td>
+      <td>${num(now)}${r == null ? '' : `<div class="${cls(r)}">${pct(r)}</div>`}</td>
       <td>${exit.length ? exit[0] : '—'}${exit.slice(1).map(x => '<div class="sub">' + x + '</div>').join('')}</td></tr>`;
   }).join('');
 }
@@ -443,39 +440,29 @@ function yueRecs(d, r) {
 function panel(f, d) {
   const s = d.status, M = modeOf(f, s), T = tally(f, d.trades), open = tradesOf(f, d.trades).filter(isOpen);
   const paused = f.rules.filter(r => GUARD[r]?.paused);
-  const wave = f.id !== 'chaoxi' ? '' : `<svg class="wave" viewBox="0 0 360 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14q15-12 30 0t30 0t30 0t30 0t30 0t30 0t30 0t30 0t30 0t30 0t30 0t30 0V26H0Z" fill="#62cfd0" fill-opacity=".22"/><path d="M0 19q18-9 36 0t36 0t36 0t36 0t36 0t36 0t36 0t36 0t36 0t36 0V26H0Z" fill="#62cfd0" fill-opacity=".3"/></svg>`;
-  return `<section class="panel f-${f.id}">
-    <div class="sky"><span class="halo">${f.glyph(46)}</span><div class="txt"><h2>${f.name}<small>${f.rules.join(' ')}</small></h2><p>${esc(f.idea)}</p></div>${wave}</div>
-    <div class="in">
+  return `<section class="panel">
       <div>${M.chips}${paused.map(r => `<span class="chip warn">${r} 已暂停</span>`).join('')}</div>
       <div class="sub">${esc(f.when)}</div>
-      ${f.id === 'tsukikage' ? yuePanel(d) : `${kpi(T)}
-      <h3>持仓</h3>${holdTable(open, s, f.rules.length > 1)}
+      ${f.id === 'tsukikage' ? yuePanel(d) : `<h3>持仓</h3>${holdTable(open, s, f.rules.length > 1)}
       <h3>${f.id === 'manyue' ? '每周判断' : f.id === 'jogen' ? '打分记录' : f.id === 'kagen' ? '每日判断' : '每日选股'}</h3>${recs[f.id](d)}
       <h3>交易记录</h3>${tradeTable(f, T)}`}
-      <p class="sub" style="margin:10px 0 0">${f.cost}纸面验证，不是投资建议。</p>
-    </div></section>`;
+      <p class="sub" style="margin:10px 0 0">${f.cost}纸面验证，不是投资建议。</p></section>`;
 }
 
 // ---------------------------------------------------------------- 总览
-function statusCard(s) {
-  if (!s) return `<div class="card"><h3>程序状态</h3><p class="empty">还没有收到程序的数据。服务器上的程序启动并设置了 Supabase 后，几分钟内会出现。</p></div>`;
+function stateLine(s) {
+  if (!s) return `<div class="state"><span class="dot" style="background:var(--warn)"></span><span>还没有收到程序的数据。服务器上的程序启动后，几分钟内会出现。</span></div>`;
   const mins = (Date.now() - new Date(s._at)) / 60000;
   let color = 'var(--up)', text = '运行正常';
   if (mins > 20) { color = 'var(--down)'; text = '程序超过 20 分钟没有报告（可能停了，或服务器有问题）'; }
   else if (!s.connected) { color = 'var(--warn)'; text = 'IB Gateway 断线' + (s.down_since ? '（从 ' + jst(s.down_since) + ' 起）' : '') + '，可能在等你在手机 IBKR App 上确认登录'; }
-  const a = s.account || {}, cur = a.currency || '';
-  return `<div class="card"><div><span class="dot" style="background:${color}"></span><b>${esc(text)}</b></div>
-    <div class="sub">最后更新 ${jst(s._at)}（${ago(s._at)}），新闻过滤${s.settings?.news_filter ? '开' : '关'}${s.settings?.claude ? '' : '（没有 Claude key）'}</div>
-    <div class="kpi"><div><span>账户净值</span><b>${num(a.NetLiquidation, 0)}</b><span>${esc(cur)}</span></div>
-      <div><span>现金</span><b>${num(a.TotalCashValue, 0)}</b><span>${esc(cur)}</span></div>
-      <div><span>未实现盈亏</span><b class="${cls(a.UnrealizedPnL)}">${num(a.UnrealizedPnL, 0)}</b><span>${esc(cur)}</span></div></div></div>`;
+  return `<div class="state"><span class="dot" style="background:${color}"></span><span><b>${esc(text)}</b>　${ago(s._at)}更新，新闻过滤${s.settings?.news_filter ? '开' : '关'}${s.settings?.claude ? '' : '（没有 Claude key）'}</span></div>`;
 }
 function famCard(d) {
   const rows = FAMS.map(f => { const M = modeOf(f, d.status), T = tally(f, d.trades), nOpen = tradesOf(f, d.trades).filter(isOpen).length;
-    return `<button class="famrow f-${f.id}" data-tab="${f.id}">${f.glyph(26)}
-      <span><b>${f.name}</b> <span class="sub">${f.rules.join(' ')}</span><div class="sub">${M.live ? '<span class="up">下单中</span>' : '空跑'}，持仓 ${nOpen} 只，已完成 ${T.n} 笔${T.win != null ? '，胜率 ' + Math.round(T.win * 100) + '%' : ''}</div></span>
-      <span class="${cls(T.n ? T.pnl : null)}" style="font-weight:650">${T.n ? (T.pnl < 0 ? '−' : '+') + '$' + num(Math.abs(T.pnl), 0) : '—'}</span></button>`; }).join('');
+    return `<button class="famrow" data-tab="${f.id}">${f.glyph(34)}
+      <span><b>${f.name}</b> <span class="sub">${f.rules.join(' ')}</span><div class="sub">${[M.live ? '' : '空跑', nOpen ? '持仓 ' + nOpen + ' 只' : '', T.n ? '完成 ' + T.n + ' 笔' : '还没有完成的交易', T.win != null ? '胜率 ' + Math.round(T.win * 100) + '%' : ''].filter(Boolean).join('，')}</div></span>
+      <span class="money ${cls(T.n ? T.pnl : null)}">${T.n ? (T.pnl < 0 ? '−' : '+') + '$' + num(Math.abs(T.pnl), 0) : '—'}</span></button>`; }).join('');
   return `<div class="card"><h3>八套规则</h3>${rows}</div>`;
 }
 function holdingsCard(s, trades) {
@@ -544,22 +531,58 @@ async function fetchDocs() {
   return out;
 }
 
-function topBar(withOut) {
-  const t = tonight();
-  return `<header class="top">${moon(t.p, 40)}<div><h1>三日月量化</h1><div class="tonight">今晚是${t.name}，月龄 ${t.age.toFixed(1)} 天</div></div><span class="sp"></span>${withOut ? '<button class="link" id="out">退出</button>' : ''}</header>`;
+// 夜海：月亮在右上，倒影落在海面。p 是月相，亮的部分越多，倒影越亮。
+function scene(p, tide) {
+  const light = (1 - Math.cos(2 * Math.PI * p)) / 2, k = Math.cos(2 * Math.PI * p), R = 34, cx = 318, cy = 74, rx = (Math.abs(k) * R).toFixed(1), hz = 214, W = Math.min(720, Math.max(320, innerWidth));
+  const stars = [[24, 96], [52, 30], [88, 150], [121, 60], [150, 128], [176, 22], [203, 92], [232, 46], [246, 160], [262, 18], [281, 132], [352, 150], [372, 34], [379, 112], [14, 170], [196, 176], [-30, 48], [-62, 128], [-104, 26], [-141, 92], [-187, 152], [-226, 40], [-270, 108], [-305, 66]]
+    .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? .8 : 1.2}" fill="${i % 4 ? '#fff' : 'var(--hue)'}" opacity="${((i % 5 + 3) / 9 * (1 - light * .45)).toFixed(2)}"/>`).join('');
+  const lit = p > .47 && p < .53 ? `<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#mg)"/>` : p > .02 && p < .98
+    ? `<path d="M${cx} ${cy - R}A${R} ${R} 0 0 1 ${cx} ${cy + R}A${rx} ${R} 0 0 ${k > 0 ? 0 : 1} ${cx} ${cy - R}Z" fill="url(#mg)"${p > .5 ? ` transform="translate(${cx * 2} 0) scale(-1 1)"` : ''}/>` : '';
+  // 倒影：越近越宽越散，长短、断口都不规则
+  const G = [[0, 7, 2], [-2, 12, 4.4], [3, 9, 6.8], [-9, 9, 11], [8, 7, 11.6], [0, 19, 15.4], [-15, 8, 20], [9, 13, 20.8], [-4, 24, 25.6], [22, 6, 30], [-19, 12, 31], [6, 17, 32], [-2, 31, 38], [-28, 8, 44], [15, 21, 45], [-9, 15, 51], [31, 10, 52], [2, 37, 58], [-33, 13, 65], [21, 23, 66], [-6, 27, 72]];
+  const glint = G.map(([dx, w, dy], i) => `<ellipse cx="${cx + dx}" cy="${hz + dy}" rx="${w}" ry="${(.7 + dy / 95).toFixed(2)}" fill="var(--hue)" opacity="${((.1 + light * .62) * (1 - dy / 105) * (i % 3 === 1 ? .62 : 1)).toFixed(2)}"/>`).join('');
+  const wave = (y, a, o) => `<path d="M-340 ${y}q24 ${-a} 48 0${'t48 0'.repeat(15)}V320H-340Z" fill="var(--hue)" opacity="${o}"/>`;
+  return `<svg class="scene" viewBox="${390 - W} 0 ${W} 292" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
+    <defs><radialGradient id="mg" cx=".42" cy=".38" r=".75"><stop offset="0" stop-color="#fffbea"/><stop offset=".7" stop-color="#f6ecc9"/><stop offset="1" stop-color="#e6d59c"/></radialGradient>
+      <radialGradient id="gl"><stop offset="0" stop-color="var(--hue)" stop-opacity="${(.1 + light * .42).toFixed(2)}"/><stop offset="1" stop-color="var(--hue)" stop-opacity="0"/></radialGradient>
+      <linearGradient id="se" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sea)" stop-opacity=".82"/><stop offset="1" stop-color="var(--sea)"/></linearGradient>
+      <linearGradient id="hl"><stop offset=".7" stop-color="var(--hue)" stop-opacity="0"/><stop offset=".89" stop-color="var(--hue)" stop-opacity="${(.12 + light * .5).toFixed(2)}"/><stop offset="1" stop-color="var(--hue)" stop-opacity="0"/></linearGradient></defs>
+    ${stars}<circle cx="${cx}" cy="${cy}" r="112" fill="url(#gl)"/>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="#1b2550" opacity=".85"/>${lit}<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--lit)" stroke-opacity="${lit ? .16 : .55}"/>
+    <rect x="-340" y="${hz}" width="740" height="90" fill="url(#se)"/><rect x="-340" y="${hz}" width="740" height="1" fill="url(#hl)"/>${tide ? wave(hz + 16, 13, .16) + wave(hz + 34, 11, .16) : ''}${glint}</svg>`;
+}
+const signed = x => x == null || isNaN(x) ? '—' : (x < 0 ? '−' : '+') + num(Math.abs(x), 0);
+function night(o) {
+  const st = (o.stats || []).map(([l, v, c]) => `<div><span>${l}</span><b class="${c || ''}">${v}</b></div>`).join('');
+  return `<header class="night f-${o.id}${o.big ? '' : ' short'}">${scene(o.p, o.id === 'chaoxi')}<div><h1>${o.title}</h1><div class="note">${o.note}</div></div>
+    ${o.big ? `<div class="worth"><span>${o.big[0]}</span><b class="${o.big[2] || ''}">${o.big[1]}</b></div>` : ''}${st ? `<div class="stats">${st}</div>` : ''}</header>`;
+}
+function topBar() { const t = tonight(); return night({id: 'all', p: t.p, title: '三日月量化', note: `今晚是${t.name}`}) + '<div style="height:16px"></div>'; }
+function hero(d) {
+  const f = FAMS.find(x => x.id === TAB), s = d.status, t = tonight();
+  if (!f) {
+    const a = s?.account || {}, ps = s?.positions || [], un = a.UnrealizedPnL ?? (ps.length ? ps.reduce((x, p) => x + (p.upnl || 0), 0) : null);
+    return night({id: 'all', p: t.p, title: '三日月量化', note: `今晚是${t.name}，月龄 ${t.age.toFixed(1)} 天`,
+      big: ['模拟盘净值', num(a.NetLiquidation, 0) + (a.currency ? `<small>${esc(a.currency)}</small>` : '')],
+      stats: [['未实现盈亏', signed(un), cls(un)], ['现金', num(a.TotalCashValue, 0)], ['程序持仓', d.trades.filter(isOpen).length + ' 只']]});
+  }
+  const T = tally(f, d.trades), n = tradesOf(f, d.trades).filter(isOpen).length;
+  return night({id: f.id, p: f.p, title: `${f.name}<small>${f.rules.join(' ')}</small>`, note: esc(f.idea),
+    big: ['已完成的盈亏', T.n ? (T.pnl < 0 ? '−$' : '+$') + num(Math.abs(T.pnl), 0) : '—', cls(T.n ? T.pnl : null)],
+    stats: [['已完成', T.n + ' 笔'], ['胜率', T.win == null ? '—' : Math.round(T.win * 100) + '%'], ['平均每笔', pct(T.avg), cls(T.avg)], ['持仓', n + ' 只']]});
 }
 function draw() {
   const d = DATA;
   if (TAB !== 'all' && !FAMS.some(f => f.id === TAB)) TAB = 'all';
   const tabs = [{id: 'all', name: '总览', glyph: s => moon(tonight().p, s)}].concat(FAMS).map(f => {
     const liveDot = f.id !== 'all' && tradesOf(f, d.trades).some(isOpen) ? '<i title="有持仓"></i>' : '';
-    return `<button role="tab" class="f-${f.id}" aria-selected="${TAB === f.id}" data-tab="${f.id}">${f.glyph(24)}${liveDot}<span>${f.name}</span></button>`; }).join('');
+    return `<button role="tab" class="f-${f.id}" aria-selected="${TAB === f.id}" data-tab="${f.id}">${f.glyph(26)}${liveDot}<span>${f.name}</span></button>`; }).join('');
   const body = TAB === 'all'
-    ? statusCard(d.status) + famCard(d) + holdingsCard(d.status, d.trades) + liveCard(d.live) + breadthCard(d.breadth)
+    ? famCard(d) + holdingsCard(d.status, d.trades) + liveCard(d.live) + breadthCard(d.breadth)
     : panel(FAMS.find(f => f.id === TAB), d);
   const oldX = app.querySelector('.tabs')?.scrollLeft;
-  app.innerHTML = `${topBar(true)}<nav class="tabs" role="tablist">${tabs}</nav>${body}
-    <p class="foot">每分钟自动刷新，${new Date().toLocaleTimeString('zh-CN', {timeZone: 'Asia/Tokyo'})}（日本时间）</p>`;
+  app.innerHTML = `${hero(d)}${TAB === 'all' || !d.status?.connected ? stateLine(d.status) : ''}<nav class="tabs" role="tablist">${tabs}</nav>${body}
+    <p class="foot">每分钟自动刷新，${new Date().toLocaleTimeString('zh-CN', {timeZone: 'Asia/Tokyo'})}（日本时间）<br><button class="link" id="out">退出登录</button></p>`;
   // 按钮排成一行，左右滑动；刷新时停在原来的位置，选中的按钮保持看得见
   const nav = app.querySelector('.tabs'), sel = nav.querySelector('[aria-selected=true]');
   nav.scrollLeft = oldX || 0;
@@ -580,7 +603,7 @@ async function render() {
     GUARD = DATA.status?.settings?.guard || {};
     draw();
   } catch (e) {
-    app.innerHTML = `${topBar(false)}<div class="card"><p class="err">读取数据失败：${esc(e.message || e)}</p>
+    app.innerHTML = `${topBar()}<div class="card"><p class="err">读取数据失败：${esc(e.message || e)}</p>
       <p class="sub">如果提示权限问题：确认 supabase.sql 里的邮箱和你登录用的邮箱一致。</p>
       <button class="btn" id="retry">重试</button><p><button class="link" id="out">退出登录</button>　<button class="link" id="reset">重新填写 Supabase 设置</button></p></div>`;
     $('#retry').onclick = render;
