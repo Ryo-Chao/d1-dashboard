@@ -38,8 +38,10 @@ svg.moon{display:block;flex:none}
 .top .sp{flex:1}
 
 /* 七个月相标签 */
-.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--bg);padding:6px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
-.tabs button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 7px;border-radius:10px;font-size:12px;color:var(--sub);position:relative}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;background:var(--bg);padding:6px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
+.tabs button{all:unset;box-sizing:border-box;flex:1 0 54px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 7px;border-radius:10px;font-size:12px;color:var(--sub);position:relative}
 .tabs button[aria-selected=true]{color:var(--text);font-weight:600;background:var(--card)}
 .tabs button[aria-selected=true]::after{content:"";position:absolute;bottom:2px;width:18px;height:2px;border-radius:2px;background:var(--hue,var(--text))}
 .tabs button:focus-visible,button:focus-visible,summary:focus-visible,.famrow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -555,8 +557,16 @@ function draw() {
   const body = TAB === 'all'
     ? statusCard(d.status) + famCard(d) + holdingsCard(d.status, d.trades) + liveCard(d.live) + breadthCard(d.breadth)
     : panel(FAMS.find(f => f.id === TAB), d);
+  const oldX = app.querySelector('.tabs')?.scrollLeft;
   app.innerHTML = `${topBar(true)}<nav class="tabs" role="tablist">${tabs}</nav>${body}
     <p class="foot">每分钟自动刷新，${new Date().toLocaleTimeString('zh-CN', {timeZone: 'Asia/Tokyo'})}（日本时间）</p>`;
+  // 按钮排成一行，左右滑动；刷新时停在原来的位置，选中的按钮保持看得见
+  const nav = app.querySelector('.tabs'), sel = nav.querySelector('[aria-selected=true]');
+  nav.scrollLeft = oldX || 0;
+  if (sel.offsetLeft - nav.offsetLeft < nav.scrollLeft + 20 || sel.offsetLeft - nav.offsetLeft + sel.offsetWidth > nav.scrollLeft + nav.clientWidth - 40)
+    nav.scrollLeft = sel.offsetLeft - nav.offsetLeft - (nav.clientWidth - sel.offsetWidth) / 2;
+  const fade = () => nav.classList.toggle('more-r', nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+  nav.onscroll = fade; fade();
   $('#out').onclick = async () => { await sb.auth.signOut(); loginView(); };
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { TAB = b.dataset.tab; try { localStorage.setItem('d1dash.tab', TAB); } catch {} draw(); window.scrollTo(0, 0); });
   app.querySelectorAll('[data-yue]').forEach(b => b.onclick = () => { YTAB = b.dataset.yue; try { localStorage.setItem('d1dash.yue', YTAB); } catch {} draw(); });
