@@ -261,7 +261,7 @@ function modeOf(f, s) {
   if (!X) return {chips: '<span class="chip">服务器上还没装这套规则</span>', live: false};
   if (!X.enabled) return {chips: `<span class="chip warn">没启用：${esc(X.why_off || '')}</span>`, live: false};
   const usd = typeof X.usd === 'object' ? X.usd?.T1 : X.usd;
-  return {live: X.mode === 'live', chips: (X.mode === 'live' ? '<span class="chip live">模拟盘下单</span>' : '<span class="chip">空跑：只算不下单</span>') + `<span class="chip">每${f.id === 'manyue' || f.id === 'jogen' || f.cfg === 'yue' ? '只' : f.id === 'kagen' ? '批' : '笔'} $${num(usd, 0)}</span>`};
+  return {live: X.mode === 'live', chips: (X.mode === 'live' ? '<span class="chip live">模拟盘下单</span>' : '<span class="chip">空跑：只算不下单</span>') + `<span class="chip">每${f.id === 'manyue' || f.id === 'jogen' || f.cfg === 'yue' ? '只' : f.id === 'kagen' ? '批' : '笔'} $${X.usd_range ? X.usd_range.map(v => num(v, 0)).join('–') + '，越野买越少' : num(usd, 0)}</span>`};
 }
 
 // ---------------------------------------------------------------- 通用部件
@@ -389,9 +389,9 @@ function yueRecs(d, r) {
   const days = d.yu.slice().sort((a, b) => a._id < b._id ? 1 : -1);
   return entries(days.map((g, i) => { const info = g.info || {}, buy = g.buy?.[r] || [], sell = g.sell?.[r] || [];
     const rows = (g.rank?.[r] || []).slice(0, 8).map(t => { const x = info[t] || {};
-      return `<tr><td>${buy.includes(t) ? '<span class="chip pick">' + esc(t) + '</span>' : esc(t)}</td><td class="${cls(x.r21)}">${pct(x.r21)}</td><td class="${cls(x.r63)}">${pct(x.r63)}</td><td>${num(x.close)}</td></tr>`; }).join('');
+      return `<tr><td>${buy.includes(t) ? '<span class="chip pick">' + esc(t) + '</span>' : esc(t)}</td><td class="${cls(x.r21)}">${pct(x.r21)}</td><td class="${cls(x.r63)}">${pct(x.r63)}</td><td>${x.vol == null ? '—' : '±' + Math.round(x.vol * 100) + '%'}</td></tr>`; }).join('');
     const body = g.error ? `<p class="err">${esc(g.error)}</p>` :
-      `<table><tr><th>名次靠前的</th><th>近一个月</th><th>近三个月</th><th>收盘</th></tr>${rows}</table>
+      `<table><tr><th>名次靠前的</th><th>近一个月</th><th>近三个月</th><th>月波动</th></tr>${rows}</table>
        <div class="check">${esc(g.entry_day || '')} 开盘：买 <b>${esc(buy.join('、') || '无')}</b>，卖 <b>${esc(sell.map(x => x.t + '（' + x.why + '）').join('、') || '无')}</b></div>
        <div class="sub">有空位才买，最多同时持有 5 只。${g.skip?.[r] ? '跳过：' + esc(g.skip[r].join('；')) : ''}</div>`;
     return entry('yu' + r + ':' + g._id, i, {date: g._id.slice(5), chips: g.error ? '<span class="chip warn">选股失败</span>' : buy.length ? picksChips(buy) : '<span class="chip">不用买</span>',
